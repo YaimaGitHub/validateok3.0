@@ -24,11 +24,12 @@ const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2a$")
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
 export function generateValidationString(
+  licenseId: string,
   activationDate: string,
   validityDays: number,
   ownerName: string
 ): string {
-  return `${activationDate}-${validityDays}-${ownerName}`
+  return `${licenseId}-${activationDate}-${validityDays}-${ownerName}`
 }
 
 /** Sentencia lista para ejecutar en bd_pos: sustituye la fila única de lic_info. */
@@ -49,7 +50,10 @@ export async function generateLicense(input: GenerateLicenseInput): Promise<Gene
   const { licenseId, ownerName, validityDays, activationDate } = input
 
   const hashString = toPhpHash(
-    await bcrypt.hash(generateValidationString(activationDate, validityDays, ownerName), BCRYPT_COST)
+    await bcrypt.hash(
+      generateValidationString(licenseId, activationDate, validityDays, ownerName),
+      BCRYPT_COST
+    )
   )
 
   // Formato: {hash_bcrypt}@{license_id}@{fecha_activacion}@{dias_validez}@{nombre_propietario}
@@ -125,7 +129,10 @@ export async function validateLicense(
   }
 
   const isHashValid = await bcrypt
-    .compare(generateValidationString(activationDate, validityDays, ownerName), toNodeHash(hashString))
+    .compare(
+      generateValidationString(licenseId, activationDate, validityDays, ownerName),
+      toNodeHash(hashString)
+    )
     .catch(() => false)
 
   if (!isHashValid) {
