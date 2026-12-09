@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { AlertCircle, Lock, Shield } from "lucide-react"
+import { AlertCircle, Lock } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,7 +15,6 @@ import {
 
 export function MasterPasswordHashForm() {
   const [password, setPassword] = useState("")
-  const [adminSecret, setAdminSecret] = useState("")
   const [passwordError, setPasswordError] = useState<string | undefined>()
   const [requestError, setRequestError] = useState<string | null>(null)
   const [generatedHash, setGeneratedHash] = useState<string | null>(null)
@@ -39,7 +38,6 @@ export function MasterPasswordHashForm() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-license-admin-secret": adminSecret,
         },
         body: JSON.stringify(parsed.data),
       })
@@ -74,40 +72,23 @@ export function MasterPasswordHashForm() {
 
         <CardContent>
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <LicenseField
+            <LicenseField
+              id="masterPassword"
+              label="Contraseña maestra"
+              icon={Lock}
+              hint="Mínimo 8 caracteres y máximo 72 bytes. No se guarda en ningún sitio."
+              error={passwordError}
+            >
+              <Input
                 id="masterPassword"
-                label="Contraseña maestra"
-                icon={Lock}
-                hint="Mínimo 8 caracteres y máximo 72 bytes. No se guarda en ningún sitio."
-                error={passwordError}
-              >
-                <Input
-                  id="masterPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  aria-invalid={Boolean(passwordError)}
-                  aria-describedby={passwordError ? "masterPassword-error" : "masterPassword-hint"}
-                />
-              </LicenseField>
-
-              <LicenseField
-                id="adminSecret"
-                label="Clave de administrador"
-                icon={Shield}
-                hint="Se envía solo en esta petición y no se guarda."
-              >
-                <Input
-                  id="adminSecret"
-                  type="password"
-                  autoComplete="off"
-                  value={adminSecret}
-                  onChange={(event) => setAdminSecret(event.target.value)}
-                />
-              </LicenseField>
-            </div>
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? "masterPassword-error" : "masterPassword-hint"}
+              />
+            </LicenseField>
 
             {requestError && (
               <Alert variant="destructive">

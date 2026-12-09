@@ -1,17 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
-import { ADMIN_SECRET_HEADER, isAdminSecretValid } from "@/lib/admin-secret"
 import { generateMasterPasswordHash } from "@/lib/license"
 import { masterPasswordInputSchema, type MasterPasswordHashResponse } from "@/lib/master-password-types"
 
 export async function POST(request: NextRequest) {
-  if (!process.env.LICENSE_ADMIN_SECRET) {
-    return NextResponse.json({ error: "Generación de licencias no disponible" }, { status: 503 })
-  }
-
-  if (!isAdminSecretValid(request.headers.get(ADMIN_SECRET_HEADER))) {
-    return NextResponse.json({ error: "Clave de administrador incorrecta" }, { status: 401 })
-  }
-
   const body: unknown = await request.json().catch(() => null)
   const parsed = masterPasswordInputSchema.safeParse(body)
 
