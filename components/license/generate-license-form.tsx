@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { AlertCircle, Calendar, Clock, Hash, Key, User } from "lucide-react"
+import { AlertCircle, Calendar, Clock, Hash, Key, Lock, User } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,6 +43,7 @@ export function GenerateLicenseForm() {
   const [requestError, setRequestError] = useState<string | null>(null)
   const [generatedLicense, setGeneratedLicense] = useState<GeneratedLicense | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [adminSecret, setAdminSecret] = useState("")
 
   const expirationDate = calculateExpirationDate(values.activationDate, Number(values.validityDays))
 
@@ -72,7 +73,10 @@ export function GenerateLicenseForm() {
     try {
       const response = await fetch("/api/license/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-license-admin-secret": adminSecret,
+        },
         body: JSON.stringify(parsed.data),
       })
       const data = await response.json()
@@ -180,6 +184,21 @@ export function GenerateLicenseForm() {
                 />
               </LicenseField>
             </div>
+
+            <LicenseField
+              id="adminSecret"
+              label="Clave de administrador"
+              icon={Lock}
+              hint="Necesaria para generar licencias. Se envía solo en esta petición y no se guarda."
+            >
+              <Input
+                id="adminSecret"
+                type="password"
+                autoComplete="off"
+                value={adminSecret}
+                onChange={(event) => setAdminSecret(event.target.value)}
+              />
+            </LicenseField>
 
             {requestError && (
               <Alert variant="destructive">
