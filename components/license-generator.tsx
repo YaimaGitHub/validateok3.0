@@ -1,7 +1,8 @@
-import { CheckCircle2, Key, Shield } from "lucide-react"
+import { CheckCircle2, Key, Lock, Shield } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GenerateLicenseForm } from "@/components/license/generate-license-form"
 import { LicenseFormatCard } from "@/components/license/license-format-card"
+import { MasterPasswordHashForm } from "@/components/license/master-password-form"
 import { ValidateLicenseForm } from "@/components/license/validate-license-form"
 
 export default function LicenseGenerator() {
@@ -25,7 +26,7 @@ export default function LicenseGenerator() {
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <Tabs defaultValue="generate" className="w-full">
-          <TabsList className="grid h-11 w-full grid-cols-2">
+          <TabsList className="grid h-11 w-full grid-cols-3">
             <TabsTrigger value="generate" className="flex items-center gap-2">
               <Key className="h-4 w-4" aria-hidden="true" />
               Generar licencia
@@ -33,6 +34,10 @@ export default function LicenseGenerator() {
             <TabsTrigger value="validate" className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Validar licencia
+            </TabsTrigger>
+            <TabsTrigger value="master" className="flex items-center gap-2">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              MASTER_PASSWORD_HASH
             </TabsTrigger>
           </TabsList>
 
@@ -42,6 +47,10 @@ export default function LicenseGenerator() {
 
           <TabsContent value="validate" className="mt-6">
             <ValidateLicenseForm />
+          </TabsContent>
+
+          <TabsContent value="master" className="mt-6">
+            <MasterPasswordHashForm />
           </TabsContent>
         </Tabs>
 

@@ -17,8 +17,8 @@ const BCRYPT_COST = 10
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 
 // Las licencias de UPLINK guardan hashes con prefijo $2y$ (PHP password_hash).
-// bcryptjs genera $2a$; ambos prefijos son el mismo algoritmo, así que se normalizan.
-const toPhpHash = (hash: string) => hash.replace(/^\$2a\$/, () => "$2y$")
+// bcryptjs puede generar $2a$ o $2b$; los tres prefijos son el mismo algoritmo y se normalizan a $2y$.
+const toPhpHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
 const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2a$")
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
@@ -80,6 +80,11 @@ export async function generateLicense(input: GenerateLicenseInput): Promise<Gene
     licInfoData,
     sqlStatement: buildLicInfoSql(licInfoData),
   }
+}
+
+/** Hash bcrypt con prefijo $2y$, el mismo formato que la contraseña maestra de UPLINK. */
+export async function generateMasterPasswordHash(password: string): Promise<string> {
+  return toPhpHash(await bcrypt.hash(password, BCRYPT_COST))
 }
 
 export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {

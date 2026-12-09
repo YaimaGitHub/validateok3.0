@@ -1,20 +1,7 @@
-import { timingSafeEqual } from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
+import { ADMIN_SECRET_HEADER, isAdminSecretValid } from "@/lib/admin-secret"
 import { generateLicense } from "@/lib/license"
 import { generateLicenseInputSchema } from "@/lib/license-types"
-
-const ADMIN_SECRET_HEADER = "x-license-admin-secret"
-
-function isAdminSecretValid(provided: string | null): boolean {
-  const expected = process.env.LICENSE_ADMIN_SECRET
-  if (!expected || !provided) return false
-
-  const expectedBuffer = Buffer.from(expected)
-  const providedBuffer = Buffer.from(provided)
-  return (
-    expectedBuffer.length === providedBuffer.length && timingSafeEqual(expectedBuffer, providedBuffer)
-  )
-}
 
 export async function POST(request: NextRequest) {
   if (!process.env.LICENSE_ADMIN_SECRET) {
