@@ -116,9 +116,12 @@ export function MasterPasswordHashForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <code className="block break-all rounded-md border border-border bg-muted p-4 font-mono text-sm text-foreground">
-              {generatedHash}
-            </code>
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-muted-foreground">Hash bcrypt compatible con UPLINK POS</p>
+              <code className="block break-all rounded-lg border border-border bg-muted/60 p-4 font-mono text-sm leading-relaxed text-foreground">
+                {generatedHash}
+              </code>
+            </div>
             <div className="flex justify-end">
               <CopyButton value={generatedHash} label="Copiar hash" />
             </div>
