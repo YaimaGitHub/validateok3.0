@@ -17,7 +17,7 @@ export function GeneratedLicenseResult({ license }: GeneratedLicenseResultProps)
   ]
 
   return (
-    <Card className="border-success/40 bg-success/5">
+    <Card className="surface-elevated border-success/40 bg-success/5">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />

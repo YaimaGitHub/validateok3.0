@@ -89,7 +89,7 @@ export function LicenseValidationResult({ result }: LicenseValidationResultProps
   }
 
   return (
-    <Card className={style.cardClassName}>
+    <Card className={`surface-elevated ${style.cardClassName}`}>
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="flex items-center gap-2">
           <StatusIcon className={`h-5 w-5 ${style.iconClassName}`} aria-hidden="true" />
