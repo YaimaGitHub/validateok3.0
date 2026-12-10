@@ -1,4 +1,6 @@
-import { CheckCircle2, Key, Lock, Shield } from "lucide-react"
+import { CheckCircle2, Key, Lock, LogOut, Shield } from "lucide-react"
+import { logoutAction } from "@/lib/access-actions"
+import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GenerateLicenseForm } from "@/components/license/generate-license-form"
 import { LicenseFormatCard } from "@/components/license/license-format-card"
@@ -9,18 +11,26 @@ export default function LicenseGenerator() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-5 md:px-8">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Shield className="h-5 w-5" aria-hidden="true" />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-8">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Shield className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
+                Sistema de Licencias UPLINK
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Genera y valida licencias compatibles con el sistema UPLINK POS
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
-              Sistema de Licencias UPLINK
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Genera y valida licencias compatibles con el sistema UPLINK POS
-            </p>
-          </div>
+          <form action={logoutAction}>
+            <Button type="submit" variant="outline" size="sm">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Salir
+            </Button>
+          </form>
         </div>
       </header>
 
