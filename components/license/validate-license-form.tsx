@@ -52,7 +52,7 @@ export function ValidateLicenseForm() {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="surface-elevated">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />

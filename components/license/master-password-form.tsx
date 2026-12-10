@@ -59,7 +59,7 @@ export function MasterPasswordHashForm() {
 
   return (
     <div className="space-y-6">
-      <Card>
+      <Card className="surface-elevated">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" aria-hidden="true" />
@@ -108,7 +108,7 @@ export function MasterPasswordHashForm() {
       </Card>
 
       {generatedHash && (
-        <Card>
+        <Card className="surface-elevated">
           <CardHeader>
             <CardTitle>Hash generado</CardTitle>
             <CardDescription>
