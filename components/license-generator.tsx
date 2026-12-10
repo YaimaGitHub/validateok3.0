@@ -9,11 +9,11 @@ import { ValidateLicenseForm } from "@/components/license/validate-license-form"
 
 export default function LicenseGenerator() {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
+    <div className="min-h-screen bg-console">
+      <header className="sticky top-0 z-10 border-b border-border/70 surface-glass">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-8">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <div className="brand-mark flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Shield className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -34,9 +34,9 @@ export default function LicenseGenerator() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
+      <main className="animate-fade-up mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <Tabs defaultValue="generate" className="w-full">
-          <TabsList className="grid h-11 w-full grid-cols-3">
+          <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl bg-muted/70 p-1">
             <TabsTrigger value="generate" className="flex items-center gap-2">
               <Key className="h-4 w-4" aria-hidden="true" />
               Generar licencia

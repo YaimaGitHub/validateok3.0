@@ -13,13 +13,13 @@ export function AccessGate() {
   const [state, formAction, isPending] = useActionState(loginAction, INITIAL_STATE)
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-console px-4 py-10">
       <section
         aria-labelledby="access-title"
-        className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-sm md:p-8"
+        className="animate-fade-up surface-elevated surface-glass w-full max-w-sm rounded-2xl border border-border/70 p-6 md:p-8"
       >
         <div className="mb-6 flex flex-col items-center gap-4 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="brand-mark flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Shield className="h-5 w-5" aria-hidden="true" />
           </div>
           <div className="space-y-1">
@@ -54,7 +54,7 @@ export function AccessGate() {
             </p>
           ) : null}
 
-          <Button type="submit" className="w-full" disabled={isPending}>
+          <Button type="submit" className="w-full transition-transform active:scale-[0.99]" disabled={isPending}>
             {isPending ? "Comprobando..." : "Entrar"}
           </Button>
         </form>
