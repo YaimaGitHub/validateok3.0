@@ -1,34 +1,25 @@
 import { NextRequest, NextResponse } from "next/server"
 import { validateLicense } from "@/lib/license"
+import { validateLicenseInputSchema } from "@/lib/license-types"
 
 export async function POST(request: NextRequest) {
+  const body: unknown = await request.json().catch(() => null)
+  const parsed = validateLicenseInputSchema.safeParse(body)
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      { isValid: false, message: parsed.error.issues[0]?.message ?? "Clave de licencia requerida" },
+      { status: 400 }
+    )
+  }
+
   try {
-    const body = await request.json()
-    
-    const { licenseKey } = body
-    
-    if (!licenseKey || typeof licenseKey !== "string") {
-      return NextResponse.json(
-        { 
-          isValid: false,
-          message: "Clave de licencia requerida"
-        },
-        { status: 400 }
-      )
-    }
-    
-    // Validar la licencia
-    const result = await validateLicense(licenseKey.trim())
-    
+    const result = await validateLicense(parsed.data.licenseKey)
     return NextResponse.json(result)
-    
   } catch (error) {
     console.error("Error validating license:", error)
     return NextResponse.json(
-      { 
-        isValid: false,
-        message: "Error interno al validar la licencia"
-      },
+      { isValid: false, message: "Error interno al validar la licencia" },
       { status: 500 }
     )
   }

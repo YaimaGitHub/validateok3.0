@@ -7,8 +7,8 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: 'Sistema de Licencias BITSELL',
-  description: 'Generador y validador de licencias compatible con BITSELL POS',
+  title: 'Sistema de Licencias UPLINK',
+  description: 'Generador y validador de licencias compatible con UPLINK POS',
   generator: 'v0.app',
   icons: {
     icon: [

@@ -1,87 +1,75 @@
 import bcrypt from "bcryptjs"
+import {
+  LICENSE_KEY_SEPARATOR,
+  LIC_INFO_ROW_ID,
+  MAX_VALIDITY_DAYS,
+  daysBetween,
+  formatIsoDate,
+  parseLocalDate,
+  type GeneratedLicense,
+  type GenerateLicenseInput,
+  type LicInfoRecord,
+  type ParsedLicenseKey,
+  type ValidationResult,
+} from "@/lib/license-types"
 
-export interface LicenseData {
-  licenseId: string
-  ownerName: string
-  validityDays: number
-  activationDate: string
-}
+const BCRYPT_COST = 10
+const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 
-export interface GeneratedLicense {
-  // Datos individuales
-  licenseId: string
-  ownerName: string
-  validityDays: number
-  activationDate: string
-  hashString: string
-  
-  // Clave completa formateada
-  fullLicenseKey: string
-  
-  // Datos para la tabla lic_info
-  licInfoData: {
-    id: number
-    init: string
-    qty: number
-    owner: string
-    string: string
-    license_id: string
-  }
-}
+// Las licencias de UPLINK guardan hashes con prefijo $2y$ (PHP password_hash).
+// bcryptjs puede generar $2a$ o $2b$; los tres prefijos son el mismo algoritmo y se normalizan a $2y$.
+const toPhpHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
+const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2a$")
 
-export interface ValidationResult {
-  isValid: boolean
-  message: string
-  parsedData?: {
-    hashString: string
-    licenseId: string
-    activationDate: string
-    validityDays: number
-    ownerName: string
-  }
-  expirationDate?: string
-  daysRemaining?: number
-  isExpired?: boolean
-}
+const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
-/**
- * Genera el string de validación para el hash bcrypt
- * Formato: {fecha}-{dias}-{nombre}
- */
 export function generateValidationString(
+  licenseId: string,
   activationDate: string,
   validityDays: number,
   ownerName: string
 ): string {
-  return `${activationDate}-${validityDays}-${ownerName}`
+  return `${licenseId}-${activationDate}-${validityDays}-${ownerName}`
 }
 
-/**
- * Genera una licencia completa compatible con el sistema BITSELL
- */
-export async function generateLicense(data: LicenseData): Promise<GeneratedLicense> {
-  const { licenseId, ownerName, validityDays, activationDate } = data
-  
-  // Generar el string de validación
-  const validationString = generateValidationString(activationDate, validityDays, ownerName)
-  
-  // Generar hash bcrypt (cost factor 10 para compatibilidad con PHP)
-  const hashString = await bcrypt.hash(validationString, 10)
-  
-  // Formatear la clave de licencia completa
-  // Formato: {hash}@{license_id}@{fecha}@{dias}@{nombre}
-  const fullLicenseKey = `${hashString}@${licenseId}@${activationDate}@${validityDays}@${ownerName}`
-  
-  // Datos para insertar en la tabla lic_info
-  const licInfoData = {
-    id: 1,
+/** Sentencia lista para ejecutar en bd_pos: sustituye la fila única de lic_info. */
+export function buildLicInfoSql(record: LicInfoRecord): string {
+  return [
+    "INSERT INTO lic_info (id, init, qty, owner, string, license_id)",
+    `VALUES (${record.id}, ${toSqlString(record.init)}, ${record.qty}, ${toSqlString(record.owner)}, ${toSqlString(record.string)}, ${toSqlString(record.license_id)})`,
+    "ON DUPLICATE KEY UPDATE",
+    "  init = VALUES(init),",
+    "  qty = VALUES(qty),",
+    "  owner = VALUES(owner),",
+    "  string = VALUES(string),",
+    "  license_id = VALUES(license_id);",
+  ].join("\n")
+}
+
+export async function generateLicense(input: GenerateLicenseInput): Promise<GeneratedLicense> {
+  const { licenseId, ownerName, validityDays, activationDate } = input
+
+  const hashString = toPhpHash(
+    await bcrypt.hash(
+      generateValidationString(licenseId, activationDate, validityDays, ownerName),
+      BCRYPT_COST
+    )
+  )
+
+  // Formato: {hash_bcrypt}@{license_id}@{fecha_activacion}@{dias_validez}@{nombre_propietario}
+  const fullLicenseKey = [hashString, licenseId, activationDate, validityDays, ownerName].join(
+    LICENSE_KEY_SEPARATOR
+  )
+
+  const licInfoData: LicInfoRecord = {
+    id: LIC_INFO_ROW_ID,
     init: activationDate,
     qty: validityDays,
     owner: ownerName,
     string: hashString,
-    license_id: licenseId
+    license_id: licenseId,
   }
-  
+
   return {
     licenseId,
     ownerName,
@@ -89,129 +77,98 @@ export async function generateLicense(data: LicenseData): Promise<GeneratedLicen
     activationDate,
     hashString,
     fullLicenseKey,
-    licInfoData
+    licInfoData,
+    sqlStatement: buildLicInfoSql(licInfoData),
   }
 }
 
-/**
- * Parsea una clave de licencia en sus componentes
- */
-export function parseLicenseKey(licenseKey: string): ValidationResult["parsedData"] | null {
-  const parts = licenseKey.split("@")
-  
-  if (parts.length !== 5) {
-    return null
-  }
-  
+/** Hash bcrypt con prefijo $2y$, el mismo formato que la contraseña maestra de UPLINK. */
+export async function generateMasterPasswordHash(password: string): Promise<string> {
+  return toPhpHash(await bcrypt.hash(password, BCRYPT_COST))
+}
+
+export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
+  const parts = licenseKey.split(LICENSE_KEY_SEPARATOR)
+  if (parts.length !== 5) return null
+
+  const [hashString, licenseId, activationDate, validityDaysText, ownerName] = parts
   return {
-    hashString: parts[0],
-    licenseId: parts[1],
-    activationDate: parts[2],
-    validityDays: parseInt(parts[3], 10),
-    ownerName: parts[4]
+    hashString,
+    licenseId,
+    activationDate,
+    validityDays: Number(validityDaysText),
+    ownerName,
   }
 }
 
-/**
- * Calcula la fecha de expiración
- */
-export function calculateExpirationDate(activationDate: string, validityDays: number): Date {
-  const date = new Date(activationDate)
-  date.setDate(date.getDate() + validityDays)
-  return date
+function invalidResult(message: string, parsedData?: ParsedLicenseKey): ValidationResult {
+  return { isValid: false, message, parsedData }
 }
 
-/**
- * Valida una clave de licencia completa
- */
-export async function validateLicense(licenseKey: string): Promise<ValidationResult> {
-  // Parsear la clave
+export async function validateLicense(
+  licenseKey: string,
+  now: Date = new Date()
+): Promise<ValidationResult> {
   const parsedData = parseLicenseKey(licenseKey)
-  
   if (!parsedData) {
-    return {
-      isValid: false,
-      message: "Formato de licencia inválido. Debe contener 5 partes separadas por @"
-    }
+    return invalidResult("Formato inválido. La clave debe tener 5 partes separadas por @")
   }
-  
-  const { hashString, activationDate, validityDays, ownerName } = parsedData
-  
-  // Validar formato de fecha
-  const dateRegex = /^\d{4}-\d{2}-\d{2}$/
-  if (!dateRegex.test(activationDate)) {
-    return {
-      isValid: false,
-      message: "Formato de fecha inválido. Debe ser YYYY-MM-DD",
-      parsedData
-    }
+
+  const { hashString, licenseId, activationDate, validityDays, ownerName } = parsedData
+
+  const startDate = parseLocalDate(activationDate)
+  if (!startDate) {
+    return invalidResult("Fecha de activación inválida. Debe ser YYYY-MM-DD", parsedData)
   }
-  
-  // Validar días de validez
-  if (isNaN(validityDays) || validityDays <= 0) {
-    return {
-      isValid: false,
-      message: "Días de validez inválidos",
-      parsedData
-    }
+
+  if (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) {
+    return invalidResult("Días de validez inválidos", parsedData)
   }
-  
-  // Generar string de validación y verificar hash
-  const validationString = generateValidationString(activationDate, validityDays, ownerName)
-  const isHashValid = await bcrypt.compare(validationString, hashString)
-  
+
+  if (!licenseId || !ownerName) {
+    return invalidResult("Faltan el ID de licencia o el nombre del propietario", parsedData)
+  }
+
+  if (!BCRYPT_HASH_PATTERN.test(hashString)) {
+    return invalidResult("Formato de hash inválido", parsedData)
+  }
+
+  const isHashValid = await bcrypt
+    .compare(
+      generateValidationString(licenseId, activationDate, validityDays, ownerName),
+      toNodeHash(hashString)
+    )
+    .catch(() => false)
+
   if (!isHashValid) {
-    return {
-      isValid: false,
-      message: "La licencia ha sido manipulada o es inválida. El hash no coincide.",
-      parsedData
-    }
+    return invalidResult("La licencia ha sido manipulada o es inválida. El hash no coincide.", parsedData)
   }
-  
-  // Calcular expiración
-  const expirationDate = calculateExpirationDate(activationDate, validityDays)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  
-  const timeDiff = expirationDate.getTime() - today.getTime()
-  const daysRemaining = Math.ceil(timeDiff / (1000 * 60 * 60 * 24))
+
+  const expirationDate = new Date(
+    startDate.getFullYear(),
+    startDate.getMonth(),
+    startDate.getDate() + validityDays
+  )
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const daysRemaining = daysBetween(today, expirationDate)
+  const daysUntilActivation = daysBetween(today, startDate)
+  const isPending = daysUntilActivation > 0
   const isExpired = daysRemaining < 0
-  
+
+  let message = `Licencia válida. ${daysRemaining} días restantes`
+  if (isPending) {
+    message = `Licencia válida. Se activará el ${activationDate} (en ${daysUntilActivation} días)`
+  } else if (isExpired) {
+    message = `Licencia válida pero EXPIRADA hace ${Math.abs(daysRemaining)} días`
+  }
+
   return {
     isValid: true,
-    message: isExpired 
-      ? `Licencia válida pero EXPIRADA hace ${Math.abs(daysRemaining)} días`
-      : `Licencia válida. ${daysRemaining} días restantes`,
+    message,
     parsedData,
-    expirationDate: expirationDate.toISOString().split("T")[0],
+    expirationDate: formatIsoDate(expirationDate),
     daysRemaining,
-    isExpired
+    isExpired,
+    isPending,
   }
-}
-
-/**
- * Genera el SQL para insertar la licencia en la base de datos
- */
-export function generateSQLInsert(license: GeneratedLicense): string {
-  const { licInfoData } = license
-  
-  return `-- Insertar licencia en lic_info
-INSERT INTO lic_info (id, init, qty, owner, string, license_id)
-VALUES (
-  ${licInfoData.id},
-  '${licInfoData.init}',
-  ${licInfoData.qty},
-  '${licInfoData.owner.replace(/'/g, "''")}',
-  '${licInfoData.string}',
-  '${licInfoData.license_id}'
-);
-
--- O actualizar si ya existe
-UPDATE lic_info SET
-  init = '${licInfoData.init}',
-  qty = ${licInfoData.qty},
-  owner = '${licInfoData.owner.replace(/'/g, "''")}',
-  string = '${licInfoData.string}',
-  license_id = '${licInfoData.license_id}'
-WHERE id = ${licInfoData.id};`
 }
