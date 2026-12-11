@@ -1,5 +1,6 @@
 "use client"
 
+import { useId } from "react"
 import { Shield } from "lucide-react"
 import { useLocalNow } from "@/hooks/use-local-now"
 import { isChristmasSeason } from "@/lib/local-time"
@@ -27,16 +28,31 @@ export function BrandMark({ className }: BrandMarkProps) {
 }
 
 function SantaHat() {
+  const gradientId = `santa-hat-${useId().replace(/:/g, "")}`
+
   return (
     <svg
-      viewBox="0 0 32 20"
-      className="pointer-events-none absolute -top-3 left-1/2 w-7 -translate-x-1/2 -rotate-12 drop-shadow-sm"
+      viewBox="0 0 40 28"
+      className="santa-hat pointer-events-none absolute -top-3.5 left-1/2 w-8 -translate-x-1/2 -rotate-12"
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M3 16C5 6 13 -1 27 3 21 6 19 10 21 16Z" className="fill-destructive" />
-      <circle cx="27" cy="3" r="3" className="fill-background" />
-      <rect x="0" y="14" width="32" height="6" rx="3" className="fill-background" />
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: "var(--santa-hat-start)" }} />
+          <stop offset="1" style={{ stopColor: "var(--santa-hat-end)" }} />
+        </linearGradient>
+      </defs>
+      <path d="M4 20C9 10 18 5 33 4 27 8 25 13 26 20Z" fill={`url(#${gradientId})`} />
+      <path
+        d="M9 16.5C12 12 17 9 22 8"
+        fill="none"
+        strokeLinecap="round"
+        strokeWidth="1.4"
+        style={{ stroke: "var(--santa-fur)", opacity: 0.45 }}
+      />
+      <rect x="2" y="18" width="30" height="7" rx="3.5" style={{ fill: "var(--santa-fur)" }} />
+      <circle className="santa-pompom" cx="33" cy="4" r="3.4" style={{ fill: "var(--santa-fur)" }} />
     </svg>
   )
 }

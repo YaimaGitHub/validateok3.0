@@ -41,6 +41,10 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --santa-hat-start: oklch(0.6 0.22 25);
+  --santa-hat-end: oklch(0.46 0.19 22);
+  --santa-fur: oklch(0.95 0.01 185);
+  --santa-glow: oklch(0.6 0.22 25 / 0.4);
 }
 
 .dark {
@@ -80,6 +84,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+  --santa-hat-start: oklch(0.7 0.19 25);
+  --santa-hat-end: oklch(0.56 0.22 22);
+  --santa-fur: oklch(0.98 0.005 185);
+  --santa-glow: oklch(0.7 0.19 25 / 0.6);
 }
 
 @theme inline {
@@ -244,6 +252,45 @@
     color: var(--foreground);
     background-image: none;
     opacity: 1;
+    animation: none;
+  }
+}
+
+@keyframes santa-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes santa-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+.santa-hat {
+  filter: drop-shadow(0 3px 5px var(--santa-glow));
+  animation: santa-drop 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.santa-pompom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: santa-bob 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .santa-hat,
+  .santa-pompom {
     animation: none;
   }
 }
