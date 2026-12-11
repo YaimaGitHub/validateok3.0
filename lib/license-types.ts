@@ -4,6 +4,9 @@ export const LICENSE_KEY_SEPARATOR = "@"
 export const LIC_INFO_ROW_ID = 1
 export const MAX_VALIDITY_DAYS = 36500
 
+// bcrypt solo usa los primeros 72 bytes: una cadena más larga se truncaría y un cambio posterior pasaría desapercibido.
+export const BCRYPT_MAX_BYTES = 72
+
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export interface LicInfoRecord {
@@ -78,6 +81,19 @@ export function daysBetween(from: Date, to: Date): number {
   return Math.round((to.getTime() - from.getTime()) / DAY_IN_MS)
 }
 
+export function generateValidationString(
+  licenseId: string,
+  activationDate: string,
+  validityDays: number,
+  ownerName: string
+): string {
+  return `${licenseId}-${activationDate}-${validityDays}-${ownerName}`
+}
+
+export function exceedsBcryptLimit(value: string): boolean {
+  return new TextEncoder().encode(value).length > BCRYPT_MAX_BYTES
+}
+
 const licenseIdSchema = z
   .string()
   .trim()
@@ -90,7 +106,7 @@ const ownerNameSchema = z
   .trim()
   .min(1, "Indique el nombre del propietario")
   .max(120, "El nombre no puede superar 120 caracteres")
-  .regex(/^[^\r\n@]+$/, "El nombre no puede contener saltos de línea ni el carácter @")
+  .regex(/^[^\u0000-\u001F\u007F@]+$/, "El nombre no puede contener caracteres de control ni el carácter @")
 
 export const generateLicenseInputSchema = z.object({
   licenseId: licenseIdSchema,
@@ -103,6 +119,20 @@ export const generateLicenseInputSchema = z.object({
   activationDate: z
     .string()
     .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)"),
+}).superRefine((input, ctx) => {
+  const validationString = generateValidationString(
+    input.licenseId,
+    input.activationDate,
+    input.validityDays,
+    input.ownerName
+  )
+  if (exceedsBcryptLimit(validationString)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["ownerName"],
+      message: `Los datos de la licencia superan ${BCRYPT_MAX_BYTES} bytes. Acorte el nombre del propietario.`,
+    })
+  }
 })
 
 export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>

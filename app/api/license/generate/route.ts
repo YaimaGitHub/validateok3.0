@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
+import { hasAccessSession } from "@/lib/access"
 import { ADMIN_SECRET_HEADER, isAdminSecretValid } from "@/lib/admin-secret"
 import { generateLicense } from "@/lib/license"
 import { generateLicenseInputSchema } from "@/lib/license-types"
 
 export async function POST(request: NextRequest) {
+  if (!(await hasAccessSession())) {
+    return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 })
+  }
+
   if (!process.env.LICENSE_ADMIN_SECRET) {
     return NextResponse.json({ error: "Generación de licencias no disponible" }, { status: 503 })
   }
