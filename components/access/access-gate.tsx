@@ -9,13 +9,16 @@ import { loginAction, type LoginState } from "@/lib/access-actions"
 import { BrandMark } from "@/components/brand-mark"
 import { useLocalNow } from "@/hooks/use-local-now"
 import { getTimeOfDayGreeting } from "@/lib/local-time"
+import { GreetingText } from "@/components/access/greeting-text"
 
 const INITIAL_STATE: LoginState = { error: null }
 
 export function AccessGate() {
   const [state, formAction, isPending] = useActionState(loginAction, INITIAL_STATE)
   const now = useLocalNow()
-  const greeting = now ? `${getTimeOfDayGreeting(now)}, ¿en qué te puedo servir hoy?` : ""
+  const greeting = now
+    ? `${getTimeOfDayGreeting(now)}, la fuerza. Mi nombre es UPLINK, ¿en qué te puedo servir hoy?`
+    : ""
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-console px-4 py-10">
@@ -29,7 +32,9 @@ export function AccessGate() {
             <h1 id="access-title" className="text-xl font-semibold tracking-tight text-foreground">
               Sistema de Licencias UPLINK
             </h1>
-            <p aria-live="polite" className="min-h-5 text-sm font-medium text-foreground">{greeting}</p>
+            <p aria-live="polite" className="min-h-6 text-base font-medium text-foreground">
+              {greeting ? <GreetingText text={greeting} /> : null}
+            </p>
             <p className="text-sm text-muted-foreground">Acceso restringido. Introduzca la contraseña para continuar.</p>
           </div>
         </div>
