@@ -41,32 +41,36 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --santa-hat-start: oklch(0.6 0.22 25);
+  --santa-hat-end: oklch(0.46 0.19 22);
+  --santa-fur: oklch(0.95 0.01 185);
+  --santa-glow: oklch(0.6 0.22 25 / 0.4);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --success: oklch(0.72 0.16 155);
-  --success-foreground: oklch(0.145 0 0);
+  --background: oklch(0.17 0.02 200);
+  --foreground: oklch(0.96 0.005 185);
+  --card: oklch(0.22 0.02 200);
+  --card-foreground: oklch(0.96 0.005 185);
+  --popover: oklch(0.22 0.02 200);
+  --popover-foreground: oklch(0.96 0.005 185);
+  --primary: oklch(0.74 0.1 185);
+  --primary-foreground: oklch(0.2 0.03 200);
+  --secondary: oklch(0.27 0.02 200);
+  --secondary-foreground: oklch(0.96 0.005 185);
+  --muted: oklch(0.27 0.02 200);
+  --muted-foreground: oklch(0.72 0.02 190);
+  --accent: oklch(0.29 0.02 200);
+  --accent-foreground: oklch(0.96 0.005 185);
+  --destructive: oklch(0.64 0.21 25);
+  --destructive-foreground: oklch(0.64 0.21 25);
+  --success: oklch(0.74 0.14 155);
+  --success-foreground: oklch(0.2 0.03 200);
   --warning: oklch(0.84 0.15 85);
   --warning-foreground: oklch(0.2 0.03 70);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.14);
+  --ring: oklch(0.6 0.06 185);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -80,6 +84,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+  --santa-hat-start: oklch(0.7 0.19 25);
+  --santa-hat-end: oklch(0.56 0.22 22);
+  --santa-fur: oklch(0.98 0.005 185);
+  --santa-glow: oklch(0.7 0.19 25 / 0.6);
 }
 
 @theme inline {
@@ -161,6 +169,85 @@
       inset 0 1px 0 oklch(1 0 0 / 0.18),
       0 10px 24px -10px oklch(0.42 0.09 185 / 0.7);
   }
+
+  .dark .bg-console {
+    background-image: radial-gradient(oklch(1 0 0 / 0.07) 1px, transparent 1px);
+  }
+
+  .dark .surface-glass {
+    background-color: oklch(0.22 0.02 200 / 0.72);
+  }
+
+  .dark .surface-elevated {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.06),
+      0 1px 2px oklch(0 0 0 / 0.3),
+      0 18px 40px -18px oklch(0 0 0 / 0.6);
+  }
+}
+
+.license-tab {
+  position: relative;
+  overflow: hidden;
+  transition:
+    color 0.25s ease,
+    box-shadow 0.35s ease,
+    background-color 0.25s ease;
+}
+
+.license-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in oklab, var(--primary) 22%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+}
+
+.license-tab[data-state="active"] {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 40%, transparent),
+    0 10px 26px -12px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+
+.license-tab[data-state="active"]::after {
+  animation: tab-shine 0.9s ease-out 1;
+}
+
+.license-tab svg {
+  transition:
+    transform 0.3s ease,
+    color 0.25s ease;
+}
+
+.license-tab[data-state="active"] svg {
+  color: var(--primary);
+  transform: translateY(-1px) scale(1.12);
+}
+
+@keyframes tab-shine {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .license-tab,
+  .license-tab svg {
+    transition: none;
+  }
+
+  .license-tab[data-state="active"]::after {
+    animation: none;
+  }
 }
 
 @keyframes fade-up {
@@ -229,6 +316,45 @@
     color: var(--foreground);
     background-image: none;
     opacity: 1;
+    animation: none;
+  }
+}
+
+@keyframes santa-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes santa-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+.santa-hat {
+  filter: drop-shadow(0 3px 5px var(--santa-glow));
+  animation: santa-drop 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.santa-pompom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: santa-bob 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .santa-hat,
+  .santa-pompom {
     animation: none;
   }
 }
