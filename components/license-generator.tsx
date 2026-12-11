@@ -36,15 +36,15 @@ export default function LicenseGenerator() {
       <main className="animate-fade-up mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <Tabs defaultValue="generate" className="w-full">
           <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl bg-muted/70 p-1">
-            <TabsTrigger value="generate" className="flex items-center gap-2">
+            <TabsTrigger value="generate" className="license-tab flex items-center gap-2">
               <Key className="h-4 w-4" aria-hidden="true" />
               Generar licencia
             </TabsTrigger>
-            <TabsTrigger value="validate" className="flex items-center gap-2">
+            <TabsTrigger value="validate" className="license-tab flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Validar licencia
             </TabsTrigger>
-            <TabsTrigger value="master" className="flex items-center gap-2">
+            <TabsTrigger value="master" className="license-tab flex items-center gap-2">
               <Lock className="h-4 w-4" aria-hidden="true" />
               MASTER_PASSWORD_HASH
             </TabsTrigger>

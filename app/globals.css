@@ -186,6 +186,70 @@
   }
 }
 
+.license-tab {
+  position: relative;
+  overflow: hidden;
+  transition:
+    color 0.25s ease,
+    box-shadow 0.35s ease,
+    background-color 0.25s ease;
+}
+
+.license-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in oklab, var(--primary) 22%, transparent) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+}
+
+.license-tab[data-state="active"] {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--primary) 40%, transparent),
+    0 10px 26px -12px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+
+.license-tab[data-state="active"]::after {
+  animation: tab-shine 0.9s ease-out 1;
+}
+
+.license-tab svg {
+  transition:
+    transform 0.3s ease,
+    color 0.25s ease;
+}
+
+.license-tab[data-state="active"] svg {
+  color: var(--primary);
+  transform: translateY(-1px) scale(1.12);
+}
+
+@keyframes tab-shine {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .license-tab,
+  .license-tab svg {
+    transition: none;
+  }
+
+  .license-tab[data-state="active"]::after {
+    animation: none;
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
