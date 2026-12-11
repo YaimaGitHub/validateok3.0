@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "crypto"
+import { cookies } from "next/headers"
 
 export const ACCESS_COOKIE_NAME = "uplink_access"
 export const ACCESS_SESSION_MAX_AGE_SECONDS = 60 * 60 * 12
@@ -31,6 +32,11 @@ export function isValidAccessPassword(candidate: string): boolean {
 export function createAccessToken(): string | null {
   const password = readAccessPassword()
   return password ? deriveSessionToken(password) : null
+}
+
+export async function hasAccessSession(): Promise<boolean> {
+  const cookieStore = await cookies()
+  return hasValidAccessToken(cookieStore.get(ACCESS_COOKIE_NAME)?.value)
 }
 
 export function hasValidAccessToken(token: string | undefined): boolean {

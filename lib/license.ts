@@ -4,7 +4,9 @@ import {
   LIC_INFO_ROW_ID,
   MAX_VALIDITY_DAYS,
   daysBetween,
+  exceedsBcryptLimit,
   formatIsoDate,
+  generateValidationString,
   parseLocalDate,
   type GeneratedLicense,
   type GenerateLicenseInput,
@@ -15,6 +17,8 @@ import {
 
 const BCRYPT_COST = 10
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
+// Sin ceros a la izquierda: "0365" y "365" firman el mismo dato, pero deben ser una sola clave válida.
+const CANONICAL_VALIDITY_DAYS_PATTERN = /^[1-9]\d*$/
 
 // Las licencias de UPLINK guardan hashes con prefijo $2y$ (PHP password_hash).
 // bcryptjs puede generar $2a$ o $2b$; los tres prefijos son el mismo algoritmo y se normalizan a $2y$.
@@ -22,15 +26,6 @@ const toPhpHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
 const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2a$")
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
-
-export function generateValidationString(
-  licenseId: string,
-  activationDate: string,
-  validityDays: number,
-  ownerName: string
-): string {
-  return `${licenseId}-${activationDate}-${validityDays}-${ownerName}`
-}
 
 /** Sentencia lista para ejecutar en bd_pos: sustituye la fila única de lic_info. */
 export function buildLicInfoSql(record: LicInfoRecord): string {
@@ -92,6 +87,8 @@ export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
   if (parts.length !== 5) return null
 
   const [hashString, licenseId, activationDate, validityDaysText, ownerName] = parts
+  if (!CANONICAL_VALIDITY_DAYS_PATTERN.test(validityDaysText)) return null
+
   return {
     hashString,
     licenseId,
@@ -131,6 +128,13 @@ export async function validateLicense(
 
   if (!BCRYPT_HASH_PATTERN.test(hashString)) {
     return invalidResult("Formato de hash inválido", parsedData)
+  }
+
+  if (exceedsBcryptLimit(generateValidationString(licenseId, activationDate, validityDays, ownerName))) {
+    return invalidResult(
+      "Los datos de la licencia superan el límite de verificación y no pueden comprobarse",
+      parsedData
+    )
   }
 
   const isHashValid = await bcrypt

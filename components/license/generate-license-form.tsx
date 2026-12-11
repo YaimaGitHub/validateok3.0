@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { AlertCircle, Calendar, Clock, Hash, Key, Lock, User } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { LicenseField } from "@/components/license/license-field"
+import { useLocalNow } from "@/hooks/use-local-now"
 import {
   MAX_VALIDITY_DAYS,
   calculateExpirationDate,
@@ -33,7 +34,7 @@ function createInitialValues(): GenerateFormValues {
     licenseId: "",
     ownerName: "",
     validityDays: DEFAULT_VALIDITY_DAYS,
-    activationDate: formatIsoDate(new Date()),
+    activationDate: "",
   }
 }
 
@@ -44,6 +45,12 @@ export function GenerateLicenseForm() {
   const [generatedLicense, setGeneratedLicense] = useState<GeneratedLicense | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const [adminSecret, setAdminSecret] = useState("")
+  const today = useLocalNow()
+
+  useEffect(() => {
+    if (!today) return
+    setValues((current) => (current.activationDate ? current : { ...current, activationDate: formatIsoDate(today) }))
+  }, [today])
 
   const expirationDate = calculateExpirationDate(values.activationDate, Number(values.validityDays))
 

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
+import { hasAccessSession } from "@/lib/access"
 import { generateMasterPasswordHash } from "@/lib/license"
 import { masterPasswordInputSchema, type MasterPasswordHashResponse } from "@/lib/master-password-types"
 
 export async function POST(request: NextRequest) {
+  if (!(await hasAccessSession())) {
+    return NextResponse.json({ error: "Acceso no autorizado" }, { status: 401 })
+  }
+
   const body: unknown = await request.json().catch(() => null)
   const parsed = masterPasswordInputSchema.safeParse(body)
 
