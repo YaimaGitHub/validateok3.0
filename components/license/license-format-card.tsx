@@ -19,7 +19,7 @@ export function LicenseFormatCard() {
           <code className="rounded bg-background px-1 font-mono text-foreground">
             {"{fecha}-{dias}-{nombre}"}
           </code>{" "}
-          y se guarda con prefijo <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code>, igual que en la tabla lic_info.
+          y se guarda con prefijo <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>, igual que en la tabla lic_info. El ID de licencia viaja en la clave pero no entra en la firma.
         </p>
 
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">

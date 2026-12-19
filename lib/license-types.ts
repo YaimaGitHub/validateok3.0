@@ -81,13 +81,22 @@ export function daysBetween(from: Date, to: Date): number {
   return Math.round((to.getTime() - from.getTime()) / DAY_IN_MS)
 }
 
+/**
+ * Cadena que UPLINK firma con bcrypt: {fecha}-{dias}-{propietario}.
+ * El ID de licencia viaja en la clave pero NO forma parte de la firma.
+ */
 export function generateValidationString(
-  licenseId: string,
   activationDate: string,
   validityDays: number,
   ownerName: string
 ): string {
-  return `${licenseId}-${activationDate}-${validityDays}-${ownerName}`
+  return `${activationDate}-${validityDays}-${ownerName}`
+}
+
+/** ID numérico de 10 dígitos (sin ceros a la izquierda), como los de las licencias de UPLINK. */
+export function generateLicenseId(): string {
+  const [random] = crypto.getRandomValues(new Uint32Array(1))
+  return String(1_000_000_000 + (random % 9_000_000_000))
 }
 
 export function exceedsBcryptLimit(value: string): boolean {
@@ -121,7 +130,6 @@ export const generateLicenseInputSchema = z.object({
     .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)"),
 }).superRefine((input, ctx) => {
   const validationString = generateValidationString(
-    input.licenseId,
     input.activationDate,
     input.validityDays,
     input.ownerName

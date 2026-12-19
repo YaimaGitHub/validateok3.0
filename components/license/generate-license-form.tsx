@@ -13,6 +13,7 @@ import {
   MAX_VALIDITY_DAYS,
   calculateExpirationDate,
   formatIsoDate,
+  generateLicenseId,
   generateLicenseInputSchema,
   type GeneratedLicense,
 } from "@/lib/license-types"
@@ -28,6 +29,12 @@ type GenerateFormField = keyof GenerateFormValues
 type GenerateFieldErrors = Partial<Record<GenerateFormField, string>>
 
 const DEFAULT_VALIDITY_DAYS = "365"
+const VALIDITY_PRESETS = [
+  { label: "30 días", days: "30" },
+  { label: "1 año", days: "365" },
+  { label: "2 años", days: "730" },
+  { label: "5 años", days: "1825" },
+]
 
 function createInitialValues(): GenerateFormValues {
   return {
@@ -124,15 +131,25 @@ export function GenerateLicenseForm() {
                 hint="Letras, números, guion o guion bajo. Máximo 64 caracteres."
                 error={fieldErrors.licenseId}
               >
-                <Input
-                  id="licenseId"
-                  placeholder="Ej: 1779504437"
-                  autoComplete="off"
-                  value={values.licenseId}
-                  onChange={(event) => updateField("licenseId", event.target.value)}
-                  aria-invalid={Boolean(fieldErrors.licenseId)}
-                  aria-describedby={fieldErrors.licenseId ? "licenseId-error" : "licenseId-hint"}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="licenseId"
+                    placeholder="Ej: 1779504437"
+                    autoComplete="off"
+                    value={values.licenseId}
+                    onChange={(event) => updateField("licenseId", event.target.value)}
+                    aria-invalid={Boolean(fieldErrors.licenseId)}
+                    aria-describedby={fieldErrors.licenseId ? "licenseId-error" : "licenseId-hint"}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={() => updateField("licenseId", generateLicenseId())}
+                  >
+                    Generar
+                  </Button>
+                </div>
               </LicenseField>
 
               <LicenseField
@@ -189,6 +206,19 @@ export function GenerateLicenseForm() {
                   aria-invalid={Boolean(fieldErrors.validityDays)}
                   aria-describedby={fieldErrors.validityDays ? "validityDays-error" : "validityDays-hint"}
                 />
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {VALIDITY_PRESETS.map((preset) => (
+                    <Button
+                      key={preset.days}
+                      type="button"
+                      size="sm"
+                      variant={values.validityDays === preset.days ? "secondary" : "outline"}
+                      onClick={() => updateField("validityDays", preset.days)}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
               </LicenseField>
             </div>
 

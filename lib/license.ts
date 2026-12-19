@@ -20,10 +20,9 @@ const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 // Sin ceros a la izquierda: "0365" y "365" firman el mismo dato, pero deben ser una sola clave válida.
 const CANONICAL_VALIDITY_DAYS_PATTERN = /^[1-9]\d*$/
 
-// Las licencias de UPLINK guardan hashes con prefijo $2y$ (PHP password_hash).
-// bcryptjs puede generar $2a$ o $2b$; los tres prefijos son el mismo algoritmo y se normalizan a $2y$.
-const toPhpHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
-const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2a$")
+// UPLINK emite y acepta hashes $2b$ (el prefijo que genera bcryptjs). Al validar también se aceptan
+// $2a$ y $2y$ (PHP password_hash): son el mismo algoritmo y bcryptjs entiende $2a$/$2b$.
+const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2b$")
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
@@ -44,12 +43,13 @@ export function buildLicInfoSql(record: LicInfoRecord): string {
 export async function generateLicense(input: GenerateLicenseInput): Promise<GeneratedLicense> {
   const { licenseId, ownerName, validityDays, activationDate } = input
 
-  const hashString = toPhpHash(
-    await bcrypt.hash(
-      generateValidationString(licenseId, activationDate, validityDays, ownerName),
-      BCRYPT_COST
-    )
-  )
+  const validationString = generateValidationString(activationDate, validityDays, ownerName)
+  const hashString = await bcrypt.hash(validationString, BCRYPT_COST)
+
+  // Comprobación de seguridad: nunca se entrega una clave que no valide.
+  if (!(await bcrypt.compare(validationString, hashString))) {
+    throw new Error("El hash generado no supera la verificación")
+  }
 
   // Formato: {hash_bcrypt}@{license_id}@{fecha_activacion}@{dias_validez}@{nombre_propietario}
   const fullLicenseKey = [hashString, licenseId, activationDate, validityDays, ownerName].join(
@@ -77,9 +77,9 @@ export async function generateLicense(input: GenerateLicenseInput): Promise<Gene
   }
 }
 
-/** Hash bcrypt con prefijo $2y$, el mismo formato que la contraseña maestra de UPLINK. */
+/** Hash bcrypt con prefijo $2y$ (PHP password_hash), el formato de la contraseña maestra de UPLINK. */
 export async function generateMasterPasswordHash(password: string): Promise<string> {
-  return toPhpHash(await bcrypt.hash(password, BCRYPT_COST))
+  return (await bcrypt.hash(password, BCRYPT_COST)).replace(/^\$2[ab]\$/, () => "$2y$")
 }
 
 export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
@@ -130,7 +130,9 @@ export async function validateLicense(
     return invalidResult("Formato de hash inválido", parsedData)
   }
 
-  if (exceedsBcryptLimit(generateValidationString(licenseId, activationDate, validityDays, ownerName))) {
+  const validationString = generateValidationString(activationDate, validityDays, ownerName)
+
+  if (exceedsBcryptLimit(validationString)) {
     return invalidResult(
       "Los datos de la licencia superan el límite de verificación y no pueden comprobarse",
       parsedData
@@ -138,10 +140,7 @@ export async function validateLicense(
   }
 
   const isHashValid = await bcrypt
-    .compare(
-      generateValidationString(licenseId, activationDate, validityDays, ownerName),
-      toNodeHash(hashString)
-    )
+    .compare(validationString, toNodeHash(hashString))
     .catch(() => false)
 
   if (!isHashValid) {
