@@ -11,16 +11,18 @@ import { ValidateLicenseForm } from "@/components/license/validate-license-form"
 export default function LicenseGenerator() {
   return (
     <div className="min-h-screen bg-console">
-      <header className="sticky top-0 z-10 border-b border-border/70 surface-glass">
+      <header className="sticky top-0 z-10 border-b border-border/70 surface-glass header-scan">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-8">
           <div className="flex min-w-0 items-center gap-4">
             <BrandMark className="h-11 w-11" />
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
-                Sistema de Licencias UPLINK
+              <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl md:text-2xl">
+                <span className="glitch cursor-blink" data-text="UPLINK_LICENSES">
+                  UPLINK_LICENSES
+                </span>
               </h1>
-              <p className="text-sm text-muted-foreground">
-                Genera y valida licencias compatibles con el sistema UPLINK POS
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                <span className="text-primary">root@uplink</span>:~$ genera y valida licencias UPLINK POS
               </p>
             </div>
           </div>
@@ -36,17 +38,17 @@ export default function LicenseGenerator() {
       <main className="animate-fade-up mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <Tabs defaultValue="generate" className="w-full">
           <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl bg-muted/70 p-1">
-            <TabsTrigger value="generate" className="license-tab flex items-center gap-2">
+            <TabsTrigger value="generate" className="license-tab flex items-center gap-2" aria-label="Generar licencia">
               <Key className="h-4 w-4" aria-hidden="true" />
-              Generar licencia
+              <span className="hidden sm:inline">Generar licencia</span>
             </TabsTrigger>
-            <TabsTrigger value="validate" className="license-tab flex items-center gap-2">
+            <TabsTrigger value="validate" className="license-tab flex items-center gap-2" aria-label="Validar licencia">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              Validar licencia
+              <span className="hidden sm:inline">Validar licencia</span>
             </TabsTrigger>
-            <TabsTrigger value="master" className="license-tab flex items-center gap-2">
+            <TabsTrigger value="master" className="license-tab flex items-center gap-2" aria-label="MASTER_PASSWORD_HASH">
               <Lock className="h-4 w-4" aria-hidden="true" />
-              MASTER_PASSWORD_HASH
+              <span className="hidden sm:inline">MASTER_PASSWORD_HASH</span>
             </TabsTrigger>
           </TabsList>
 

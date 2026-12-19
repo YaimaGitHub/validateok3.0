@@ -29,8 +29,10 @@ export function AccessGate() {
         <div className="mb-6 flex flex-col items-center gap-4 text-center">
           <BrandMark />
           <div className="space-y-1">
-            <h1 id="access-title" className="text-xl font-semibold tracking-tight text-foreground">
-              Sistema de Licencias UPLINK
+            <h1 id="access-title" className="text-xl font-bold tracking-tight text-foreground">
+              <span className="glitch" data-text="UPLINK_LICENSES">
+                UPLINK_LICENSES
+              </span>
             </h1>
             <p aria-live="polite" className="min-h-6 text-base font-medium text-foreground">
               {greeting ? <GreetingText text={greeting} /> : null}
