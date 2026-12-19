@@ -1,7 +1,7 @@
 "use client"
 
 import { useId } from "react"
-import { Shield } from "lucide-react"
+import { HackerIcon } from "@/components/hacker-icon"
 import { useLocalNow } from "@/hooks/use-local-now"
 import { isChristmasSeason } from "@/lib/local-time"
 import { cn } from "@/lib/utils"
@@ -17,11 +17,11 @@ export function BrandMark({ className }: BrandMarkProps) {
   return (
     <div
       className={cn(
-        "brand-mark relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground",
+        "brand-mark relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl",
         className
       )}
     >
-      <Shield className="h-5 w-5" aria-hidden="true" />
+      <HackerIcon className="h-full w-full p-0.5" />
       {showSantaHat && <SantaHat />}
     </div>
   )
