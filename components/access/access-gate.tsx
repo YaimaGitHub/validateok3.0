@@ -9,6 +9,7 @@ import { loginAction, type LoginState } from "@/lib/access-actions"
 import { BrandMark } from "@/components/brand-mark"
 import { useLocalNow } from "@/hooks/use-local-now"
 import { getTimeOfDayGreeting } from "@/lib/local-time"
+import { EliteBackdrop } from "@/components/access/elite-backdrop"
 import { GreetingText } from "@/components/access/greeting-text"
 
 const INITIAL_STATE: LoginState = { error: null }
@@ -21,11 +22,16 @@ export function AccessGate() {
     : ""
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-console px-4 py-10">
+    <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-console px-4 py-10">
+      <EliteBackdrop />
       <section
         aria-labelledby="access-title"
         className="animate-fade-up surface-elevated surface-glass w-full max-w-sm rounded-2xl border border-border/70 p-6 md:p-8"
       >
+        <p className="mb-4 flex items-center justify-center gap-2 text-[0.65rem] font-semibold tracking-[0.25em] text-destructive uppercase">
+          <span className="alert-dot" aria-hidden="true" />
+          Zona restringida // Auth requerida
+        </p>
         <div className="mb-6 flex flex-col items-center gap-4 text-center">
           <BrandMark />
           <div className="space-y-1">

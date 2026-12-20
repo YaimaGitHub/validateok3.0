@@ -585,3 +585,24 @@ code {
     animation: none;
   }
 }
+
+/* Pantalla de acceso: indicador de alerta y tarjeta con pulso */
+.alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--destructive);
+  box-shadow: 0 0 10px var(--destructive);
+  animation: alert-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes alert-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-dot {
+    animation: none;
+  }
+}
