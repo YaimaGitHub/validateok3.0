@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { hasAccessSession } from "@/lib/access"
 import { ADMIN_SECRET_HEADER, isAdminSecretValid } from "@/lib/admin-secret"
-import { generateLicense } from "@/lib/license"
+import { LicenseGenerationError, generateLicense } from "@/lib/license"
 import { generateLicenseInputSchema } from "@/lib/license-types"
 
 export async function POST(request: NextRequest) {
@@ -31,6 +31,9 @@ export async function POST(request: NextRequest) {
     const license = await generateLicense(parsed.data)
     return NextResponse.json(license)
   } catch (error) {
+    if (error instanceof LicenseGenerationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     console.error("Error generating license:", error)
     return NextResponse.json(
       { error: "Error interno al generar la licencia" },
