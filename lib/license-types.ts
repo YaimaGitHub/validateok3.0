@@ -26,6 +26,30 @@ export interface ParsedLicenseKey {
   ownerName: string
 }
 
+export type RenewalMode = "replace" | "extend"
+
+export const RENEWAL_MODE_LABELS: Record<RenewalMode, string> = {
+  replace: "Sustituir",
+  extend: "Renovar sumando días restantes",
+}
+
+export interface RenewalInfo {
+  mode: RenewalMode
+  previousLicenseId: string
+  previousExpirationDate: string
+  /** Días que quedaban de la licencia anterior y se suman a la nueva (solo en modo extend). */
+  carriedDays: number
+  requestedDays: number
+}
+
+export interface LicenseVerification {
+  isValid: boolean
+  message: string
+  expirationDate: string
+  daysRemaining: number
+  isPending: boolean
+}
+
 export interface GeneratedLicense {
   licenseId: string
   ownerName: string
@@ -33,8 +57,12 @@ export interface GeneratedLicense {
   activationDate: string
   hashString: string
   fullLicenseKey: string
+  expirationDate: string
   licInfoData: LicInfoRecord
   sqlStatement: string
+  /** Resultado de validar la clave recién generada con el mismo algoritmo que usa el validador. */
+  verification: LicenseVerification
+  renewal?: RenewalInfo
 }
 
 export interface ValidationResult {
@@ -99,6 +127,53 @@ export function generateLicenseId(): string {
   return String(1_000_000_000 + (random % 9_000_000_000))
 }
 
+// Sin ceros a la izquierda: "0365" y "365" firman el mismo dato, pero deben ser una sola clave válida.
+const CANONICAL_VALIDITY_DAYS_PATTERN = /^[1-9]\d*$/
+
+/** Separa una clave en sus 5 partes sin comprobar la firma. */
+export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
+  const parts = licenseKey.trim().split(LICENSE_KEY_SEPARATOR)
+  if (parts.length !== 5) return null
+
+  const [hashString, licenseId, activationDate, validityDaysText, ownerName] = parts
+  if (!CANONICAL_VALIDITY_DAYS_PATTERN.test(validityDaysText)) return null
+
+  return {
+    hashString,
+    licenseId,
+    activationDate,
+    validityDays: Number(validityDaysText),
+    ownerName,
+  }
+}
+
+export interface RenewalPlan {
+  activationDate: string
+  validityDays: number
+  carriedDays: number
+}
+
+/**
+ * Algoritmo de renovación. UPLINK guarda una sola licencia (fila id 1 de lic_info), así que la nueva
+ * siempre sustituye a la anterior en cuanto se aplica el SQL.
+ * - replace: la nueva vale exactamente lo que se pida.
+ * - extend: se suman los días que le quedaban a la actual contados desde la fecha de activación de la nueva,
+ *   de modo que la nueva termine en (vencimiento actual + días pedidos) y no se pierda tiempo ya pagado.
+ */
+export function planRenewal(
+  previousExpirationDate: string,
+  activationDate: string,
+  requestedDays: number,
+  mode: RenewalMode
+): RenewalPlan | null {
+  const start = parseLocalDate(activationDate)
+  const previousEnd = parseLocalDate(previousExpirationDate)
+  if (!start || !previousEnd) return null
+
+  const carriedDays = mode === "extend" ? Math.max(0, daysBetween(start, previousEnd)) : 0
+  return { activationDate, validityDays: requestedDays + carriedDays, carriedDays }
+}
+
 export function exceedsBcryptLimit(value: string): boolean {
   return new TextEncoder().encode(value).length > BCRYPT_MAX_BYTES
 }
@@ -117,6 +192,15 @@ const ownerNameSchema = z
   .max(120, "El nombre no puede superar 120 caracteres")
   .regex(/^[^\u0000-\u001F\u007F@]+$/, "El nombre no puede contener caracteres de control ni el carácter @")
 
+const renewalSchema = z.object({
+  previousLicenseKey: z
+    .string()
+    .trim()
+    .min(1, "Pegue la clave de la licencia actual")
+    .max(2048, "La clave de licencia es demasiado larga"),
+  mode: z.enum(["replace", "extend"], { errorMap: () => ({ message: "Modo de renovación inválido" }) }),
+})
+
 export const generateLicenseInputSchema = z.object({
   licenseId: licenseIdSchema,
   ownerName: ownerNameSchema,
@@ -128,6 +212,7 @@ export const generateLicenseInputSchema = z.object({
   activationDate: z
     .string()
     .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)"),
+  renewal: renewalSchema.optional(),
 }).superRefine((input, ctx) => {
   const validationString = generateValidationString(
     input.activationDate,

@@ -8,17 +8,28 @@ import {
   formatIsoDate,
   generateValidationString,
   parseLocalDate,
+  parseLicenseKey,
+  planRenewal,
   type GeneratedLicense,
   type GenerateLicenseInput,
   type LicInfoRecord,
   type ParsedLicenseKey,
+  type RenewalInfo,
   type ValidationResult,
 } from "@/lib/license-types"
 
 const BCRYPT_COST = 10
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
-// Sin ceros a la izquierda: "0365" y "365" firman el mismo dato, pero deben ser una sola clave válida.
-const CANONICAL_VALIDITY_DAYS_PATTERN = /^[1-9]\d*$/
+
+/** Error de negocio al generar: el mensaje es apto para mostrarse al usuario (HTTP 400). */
+export class LicenseGenerationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "LicenseGenerationError"
+  }
+}
+
+export { parseLicenseKey }
 
 // UPLINK emite y acepta hashes $2b$ (el prefijo que genera bcryptjs). Al validar también se aceptan
 // $2a$ y $2y$ (PHP password_hash): son el mismo algoritmo y bcryptjs entiende $2a$/$2b$.
@@ -27,8 +38,14 @@ const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2b$")
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
 /** Sentencia lista para ejecutar en bd_pos: sustituye la fila única de lic_info. */
-export function buildLicInfoSql(record: LicInfoRecord): string {
+export function buildLicInfoSql(record: LicInfoRecord, renewal?: RenewalInfo): string {
+  const header = renewal
+    ? [
+        `-- Renovación (${renewal.mode === "extend" ? `suma ${renewal.carriedDays} días restantes` : "sustitución"}): reemplaza la licencia ${renewal.previousLicenseId}, que vencía el ${renewal.previousExpirationDate}.`,
+      ]
+    : []
   return [
+    ...header,
     "INSERT INTO lic_info (id, init, qty, owner, string, license_id)",
     `VALUES (${record.id}, ${toSqlString(record.init)}, ${record.qty}, ${toSqlString(record.owner)}, ${toSqlString(record.string)}, ${toSqlString(record.license_id)})`,
     "ON DUPLICATE KEY UPDATE",
@@ -40,21 +57,69 @@ export function buildLicInfoSql(record: LicInfoRecord): string {
   ].join("\n")
 }
 
-export async function generateLicense(input: GenerateLicenseInput): Promise<GeneratedLicense> {
-  const { licenseId, ownerName, validityDays, activationDate } = input
+export async function generateLicense(
+  input: GenerateLicenseInput,
+  now: Date = new Date()
+): Promise<GeneratedLicense> {
+  const { licenseId, ownerName } = input
+  let { validityDays, activationDate } = input
+  let renewal: RenewalInfo | undefined
+
+  if (input.renewal) {
+    const previous = await validateLicense(input.renewal.previousLicenseKey, now)
+    if (!previous.isValid || !previous.parsedData || !previous.expirationDate) {
+      throw new LicenseGenerationError(`La licencia actual no es válida: ${previous.message}`)
+    }
+    if (previous.parsedData.ownerName.trim() !== ownerName) {
+      throw new LicenseGenerationError(
+        `La licencia actual pertenece a "${previous.parsedData.ownerName}". Una renovación debe conservar el mismo propietario.`
+      )
+    }
+    if (previous.parsedData.licenseId === licenseId) {
+      throw new LicenseGenerationError("El ID de la licencia nueva debe ser distinto al de la licencia actual")
+    }
+
+    const plan = planRenewal(previous.expirationDate, activationDate, validityDays, input.renewal.mode)
+    if (!plan) throw new LicenseGenerationError("No se pudo calcular la renovación")
+    if (plan.validityDays > MAX_VALIDITY_DAYS) {
+      throw new LicenseGenerationError(
+        `La renovación sumaría ${plan.validityDays.toLocaleString("es-ES")} días y el máximo es ${MAX_VALIDITY_DAYS.toLocaleString("es-ES")}. Reduzca los días o use el modo Sustituir.`
+      )
+    }
+
+    activationDate = plan.activationDate
+    validityDays = plan.validityDays
+    renewal = {
+      mode: input.renewal.mode,
+      previousLicenseId: previous.parsedData.licenseId,
+      previousExpirationDate: previous.expirationDate,
+      carriedDays: plan.carriedDays,
+      requestedDays: input.validityDays,
+    }
+  }
 
   const validationString = generateValidationString(activationDate, validityDays, ownerName)
-  const hashString = await bcrypt.hash(validationString, BCRYPT_COST)
-
-  // Comprobación de seguridad: nunca se entrega una clave que no valide.
-  if (!(await bcrypt.compare(validationString, hashString))) {
-    throw new Error("El hash generado no supera la verificación")
+  if (exceedsBcryptLimit(validationString)) {
+    throw new LicenseGenerationError("Los datos de la licencia superan el límite de verificación. Acorte el nombre del propietario.")
   }
+
+  const hashString = await bcrypt.hash(validationString, BCRYPT_COST)
 
   // Formato: {hash_bcrypt}@{license_id}@{fecha_activacion}@{dias_validez}@{nombre_propietario}
   const fullLicenseKey = [hashString, licenseId, activationDate, validityDays, ownerName].join(
     LICENSE_KEY_SEPARATOR
   )
+
+  // Comprobación de seguridad: la clave se valida con el mismo algoritmo que el validador antes de entregarla.
+  const verification = await validateLicense(fullLicenseKey, now)
+  if (!verification.isValid || !verification.expirationDate || verification.daysRemaining === undefined) {
+    throw new Error(`La licencia generada no supera la verificación: ${verification.message}`)
+  }
+  if (verification.isExpired) {
+    throw new LicenseGenerationError(
+      `La licencia resultante ya estaría vencida (venció el ${verification.expirationDate}). Use una fecha de activación más reciente o más días.`
+    )
+  }
 
   const licInfoData: LicInfoRecord = {
     id: LIC_INFO_ROW_ID,
@@ -72,30 +137,23 @@ export async function generateLicense(input: GenerateLicenseInput): Promise<Gene
     activationDate,
     hashString,
     fullLicenseKey,
+    expirationDate: verification.expirationDate,
     licInfoData,
-    sqlStatement: buildLicInfoSql(licInfoData),
+    sqlStatement: buildLicInfoSql(licInfoData, renewal),
+    verification: {
+      isValid: true,
+      message: verification.message,
+      expirationDate: verification.expirationDate,
+      daysRemaining: verification.daysRemaining,
+      isPending: Boolean(verification.isPending),
+    },
+    renewal,
   }
 }
 
 /** Hash bcrypt con prefijo $2y$ (PHP password_hash), el formato de la contraseña maestra de UPLINK. */
 export async function generateMasterPasswordHash(password: string): Promise<string> {
   return (await bcrypt.hash(password, BCRYPT_COST)).replace(/^\$2[ab]\$/, () => "$2y$")
-}
-
-export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
-  const parts = licenseKey.split(LICENSE_KEY_SEPARATOR)
-  if (parts.length !== 5) return null
-
-  const [hashString, licenseId, activationDate, validityDaysText, ownerName] = parts
-  if (!CANONICAL_VALIDITY_DAYS_PATTERN.test(validityDaysText)) return null
-
-  return {
-    hashString,
-    licenseId,
-    activationDate,
-    validityDays: Number(validityDaysText),
-    ownerName,
-  }
 }
 
 function invalidResult(message: string, parsedData?: ParsedLicenseKey): ValidationResult {

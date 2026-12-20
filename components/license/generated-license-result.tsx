@@ -1,4 +1,4 @@
-import { CheckCircle2, Database, KeyRound } from "lucide-react"
+import { CheckCircle2, Database, KeyRound, RefreshCw, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { CopyButton } from "@/components/license/copy-button"
@@ -14,7 +14,9 @@ export function GeneratedLicenseResult({ license }: GeneratedLicenseResultProps)
     { label: "Propietario", value: license.ownerName, mono: false },
     { label: "Fecha de activación", value: license.activationDate, mono: true },
     { label: "Días de validez", value: `${license.validityDays.toLocaleString("es-ES")} días`, mono: false },
+    { label: "Vencimiento", value: license.expirationDate, mono: true },
   ]
+  const { renewal, verification } = license
 
   return (
     <Card className="surface-elevated reveal-result border-success/40 bg-success/5">
@@ -41,6 +43,31 @@ export function GeneratedLicenseResult({ license }: GeneratedLicenseResultProps)
             {license.fullLicenseKey}
           </p>
         </section>
+
+        <div
+          className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-foreground"
+          role="status"
+        >
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">Verificada.</span> {verification.message}
+            {verification.isPending && " (todavía no activa)"}.
+          </p>
+        </div>
+
+        {renewal && (
+          <div className="flex items-start gap-2 rounded-md border border-border bg-background/60 p-3 text-sm text-foreground">
+            <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <p>
+              Sustituye a la licencia <span className="font-mono">{renewal.previousLicenseId}</span>, que vencía el{" "}
+              {renewal.previousExpirationDate}.{" "}
+              {renewal.carriedDays > 0
+                ? `Se sumaron ${renewal.carriedDays.toLocaleString("es-ES")} días restantes a los ${renewal.requestedDays.toLocaleString("es-ES")} pedidos.`
+                : "No se suman días de la licencia anterior."}{" "}
+              La licencia anterior deja de aplicarse en cuanto se ejecuta el SQL.
+            </p>
+          </div>
+        )}
 
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {details.map((detail) => (

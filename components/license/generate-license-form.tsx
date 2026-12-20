@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
-import { AlertCircle, Calendar, Clock, Hash, Key, Lock, User } from "lucide-react"
+import { AlertCircle, Calendar, Clock, Hash, Key, Lock, RefreshCw, User } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { LicenseField } from "@/components/license/license-field"
 import { useLocalNow } from "@/hooks/use-local-now"
@@ -15,7 +16,10 @@ import {
   formatIsoDate,
   generateLicenseId,
   generateLicenseInputSchema,
+  parseLicenseKey,
+  planRenewal,
   type GeneratedLicense,
+  type RenewalMode,
 } from "@/lib/license-types"
 
 interface GenerateFormValues {
@@ -23,6 +27,8 @@ interface GenerateFormValues {
   ownerName: string
   validityDays: string
   activationDate: string
+  previousLicenseKey: string
+  renewalMode: RenewalMode
 }
 
 type GenerateFormField = keyof GenerateFormValues
@@ -42,8 +48,15 @@ function createInitialValues(): GenerateFormValues {
     ownerName: "",
     validityDays: DEFAULT_VALIDITY_DAYS,
     activationDate: "",
+    previousLicenseKey: "",
+    renewalMode: "extend",
   }
 }
+
+const RENEWAL_MODES: { mode: RenewalMode; label: string; description: string }[] = [
+  { mode: "extend", label: "Renovar sumando días", description: "Suma los días que le quedan a la licencia actual." },
+  { mode: "replace", label: "Sustituir", description: "La nueva vale solo los días indicados." },
+]
 
 export function GenerateLicenseForm() {
   const [values, setValues] = useState<GenerateFormValues>(createInitialValues)
@@ -61,6 +74,20 @@ export function GenerateLicenseForm() {
 
   const expirationDate = calculateExpirationDate(values.activationDate, Number(values.validityDays))
 
+  // Vista previa de la renovación: lee la clave pegada sin comprobar la firma (el servidor la verifica al generar).
+  const previousKeyText = values.previousLicenseKey.trim()
+  const previousLicense = previousKeyText ? parseLicenseKey(previousKeyText) : null
+  const previousExpiration = previousLicense
+    ? calculateExpirationDate(previousLicense.activationDate, previousLicense.validityDays)
+    : null
+  const renewalPlan =
+    previousExpiration && Number.isInteger(Number(values.validityDays)) && Number(values.validityDays) > 0
+      ? planRenewal(previousExpiration, values.activationDate, Number(values.validityDays), values.renewalMode)
+      : null
+  const renewalExpiration = renewalPlan
+    ? calculateExpirationDate(renewalPlan.activationDate, renewalPlan.validityDays)
+    : null
+
   const updateField = (field: GenerateFormField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
   }
@@ -68,7 +95,11 @@ export function GenerateLicenseForm() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const parsed = generateLicenseInputSchema.safeParse(values)
+    const { previousLicenseKey, renewalMode, ...licenseValues } = values
+    const parsed = generateLicenseInputSchema.safeParse({
+      ...licenseValues,
+      renewal: previousLicenseKey.trim() ? { previousLicenseKey, mode: renewalMode } : undefined,
+    })
     if (!parsed.success) {
       const errors = parsed.error.flatten().fieldErrors
       setFieldErrors({
@@ -76,6 +107,7 @@ export function GenerateLicenseForm() {
         ownerName: errors.ownerName?.[0],
         validityDays: errors.validityDays?.[0],
         activationDate: errors.activationDate?.[0],
+        previousLicenseKey: errors.renewal?.[0],
       })
       return
     }
@@ -222,6 +254,93 @@ export function GenerateLicenseForm() {
               </LicenseField>
             </div>
 
+            <section className="space-y-4 rounded-lg border border-dashed border-border p-4" aria-labelledby="renewal-title">
+              <div>
+                <h3 id="renewal-title" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Renovar una licencia existente (opcional)
+                </h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Pegue la clave actual del cliente. Se verifica su firma y la nueva sustituye a la actual al aplicar el SQL.
+                </p>
+              </div>
+
+              <LicenseField
+                id="previousLicenseKey"
+                label="Clave de la licencia actual"
+                icon={Key}
+                hint="Déjelo vacío para generar una licencia nueva sin relación con otra."
+                error={fieldErrors.previousLicenseKey}
+              >
+                <Textarea
+                  id="previousLicenseKey"
+                  rows={2}
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-mono text-xs"
+                  placeholder="$2b$10$...@1106198026@2026-12-19@7000@Nuevo Vista Alegre"
+                  value={values.previousLicenseKey}
+                  onChange={(event) => {
+                    const text = event.target.value
+                    const parsedKey = text.trim() ? parseLicenseKey(text) : null
+                    setValues((current) => ({
+                      ...current,
+                      previousLicenseKey: text,
+                      ownerName: parsedKey && !current.ownerName ? parsedKey.ownerName : current.ownerName,
+                    }))
+                  }}
+                  aria-invalid={Boolean(fieldErrors.previousLicenseKey)}
+                />
+              </LicenseField>
+
+              {previousKeyText && !previousLicense && (
+                <p className="text-sm text-destructive">
+                  La clave no tiene el formato esperado (5 partes separadas por @).
+                </p>
+              )}
+
+              {previousLicense && previousExpiration && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Modo de renovación">
+                    {RENEWAL_MODES.map((option) => (
+                      <Button
+                        key={option.mode}
+                        type="button"
+                        size="sm"
+                        role="radio"
+                        aria-checked={values.renewalMode === option.mode}
+                        variant={values.renewalMode === option.mode ? "secondary" : "outline"}
+                        title={option.description}
+                        onClick={() => updateField("renewalMode", option.mode)}
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </div>
+
+                  <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Licencia actual</dt>
+                      <dd className="font-mono text-foreground">
+                        {previousLicense.licenseId} · {previousLicense.ownerName}
+                      </dd>
+                      <dd className="text-xs text-muted-foreground">Vence el {previousExpiration}</dd>
+                    </div>
+                    {renewalPlan && renewalExpiration && (
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Licencia nueva</dt>
+                        <dd className="font-mono text-foreground">
+                          {renewalPlan.validityDays.toLocaleString("es-ES")} días
+                          {renewalPlan.carriedDays > 0 && ` (${renewalPlan.carriedDays} de la actual + ${values.validityDays})`}
+                        </dd>
+                        <dd className="text-xs text-primary">Vencerá el {renewalExpiration}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              )}
+            </section>
+
             <LicenseField
               id="adminSecret"
               label="Clave de administrador"
@@ -248,8 +367,8 @@ export function GenerateLicenseForm() {
             <div className="flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
                 <Calendar className="h-4 w-4" aria-hidden="true" />
-                {expirationDate
-                  ? `Vence el ${expirationDate}`
+                {(renewalExpiration ?? expirationDate)
+                  ? `Vence el ${renewalExpiration ?? expirationDate}`
                   : "Indique una fecha y días válidos para calcular el vencimiento"}
               </p>
               <Button type="submit" disabled={isGenerating} className="sm:w-auto">
