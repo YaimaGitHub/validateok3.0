@@ -6,15 +6,29 @@ Aplicación Next.js para generar y validar licencias UPLINK POS.
 
 - Visual Studio Code (VS Code) y una terminal integrada. Visual Studio completo también puede abrir la carpeta, pero este proyecto se ejecuta mediante los comandos de Node.js.
 - Node.js 20.9 o posterior.
-- pnpm 10.34.3, fijado en `package.json` para mantener instalaciones reproducibles. Con Corepack habilitado, `corepack pnpm --version` debe mostrar esa versión; Corepack puede necesitar Internet la primera vez si no está ya instalada.
+- pnpm 10.34.3, fijado en `package.json` para mantener instalaciones reproducibles.
+
+## Instalar pnpm en Windows
+
+El error `CommandNotFoundException` significa que PowerShell no encuentra `pnpm`: todavía no está instalado globalmente o su carpeta no está en `PATH`. Con conexión a Internet, abre la terminal PowerShell de VS Code y ejecuta:
+
+```powershell
+npm install --global pnpm@10.34.3
+```
+
+Cierra y vuelve a abrir la terminal, y comprueba que quedó disponible:
+
+```powershell
+pnpm --version
+```
+
+Debe mostrar `10.34.3`. Si `pnpm` sigue sin reconocerse, comprueba `npm config get prefix`, añade la carpeta global de npm que devuelve a la variable de usuario `PATH` de Windows y vuelve a abrir VS Code. Instala Node.js 20.9 o posterior (incluyendo npm) si tampoco se reconoce `npm`.
 
 ## Preparación inicial (con Internet)
 
-Desde la terminal de VS Code, en la carpeta del repositorio:
+Desde PowerShell en la carpeta del repositorio:
 
-```bash
-corepack enable
-corepack prepare pnpm@10.34.3 --activate
+```powershell
 pnpm install --frozen-lockfile
 ```
 
