@@ -39,13 +39,16 @@ pnpm fetch --frozen-lockfile
 pnpm store path
 ```
 
-Conserva el directorio de almacén que muestra el segundo comando (o configúralo en una ruta compartida) junto con el repositorio y `pnpm-lock.yaml`. En el equipo sin conexión, restaura ese almacén en la misma ruta antes de instalar. La copia del almacén debe corresponder a la plataforma y arquitectura de destino. Luego instala en modo estrictamente offline:
+El archivo `pnpm-workspace.yaml` incluye binarios opcionales para Linux x64 y Windows x64, incluidos los que Tailwind necesita. En cada equipo Windows que usarás sin conexión, ejecuta `pnpm fetch --frozen-lockfile` mientras todavía tenga Internet. Conserva el almacén indicado por `pnpm store path` y el repositorio con `pnpm-lock.yaml`.
 
-```bash
+En el equipo Windows, no reutilices `node_modules` creado en Linux ni copies esa carpeta desde otro sistema: los paquetes nativos dependen del sistema operativo. Si ya hiciste una instalación cruzada incorrecta, desde la carpeta del proyecto en PowerShell limpia la instalación y reinstala desde el almacén preparado para Windows:
+
+```powershell
+Remove-Item -Recurse -Force node_modules, .next -ErrorAction SilentlyContinue
 pnpm install --offline --frozen-lockfile
 ```
 
-Si falta algún paquete en el almacén, pnpm lo informará; será necesario precargarlo desde un equipo conectado. No borres `pnpm-lock.yaml`: fija las versiones requeridas.
+Si pnpm informa que falta un paquete en el almacén, reconecta ese equipo y ejecuta `pnpm fetch --frozen-lockfile` antes de volver al modo offline. No borres `pnpm-lock.yaml`: fija las versiones requeridas.
 
 ## Configuración local
 
