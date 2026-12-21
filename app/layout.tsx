@@ -1,12 +1,8 @@
 import type { Metadata } from 'next'
-import { JetBrains_Mono } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
 import { ThemeProvider } from '@/components/theme-provider'
 import { MatrixRain } from '@/components/matrix-rain'
 import { ThemeToggle } from '@/components/theme-toggle'
 import './globals.css'
-
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
 export const metadata: Metadata = {
   title: 'Sistema de Licencias UPLINK',
@@ -37,14 +33,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es" className={`${jetbrains.variable} bg-background`} suppressHydrationWarning>
+    <html lang="es" className="bg-background" suppressHydrationWarning>
       <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
           <MatrixRain />
           <div className="relative z-10">{children}</div>
           <ThemeToggle />
         </ThemeProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )
