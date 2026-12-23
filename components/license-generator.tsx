@@ -15,7 +15,7 @@ export default function LicenseGenerator() {
       <header className="sticky top-0 z-10 border-b border-border/70 surface-glass header-scan">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-8">
           <div className="flex min-w-0 items-center gap-4">
-            <BrandMark className="h-11 w-11" />
+            <BrandMark className="h-12 w-12" />
             <div className="min-w-0">
               <h1 className="text-lg font-bold tracking-tight text-foreground sm:text-xl md:text-2xl">
                 <span className="glitch cursor-blink" data-text="UPLINK_LICENSES">

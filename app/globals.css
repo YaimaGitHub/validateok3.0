@@ -100,6 +100,7 @@
 @theme inline {
   --font-sans: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-hacker: var(--font-share-tech), ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -176,11 +177,36 @@
   }
 
   .brand-mark {
-    background: oklch(0.1 0.02 160);
-    border: 1px solid color-mix(in oklab, var(--neon) 55%, transparent);
+    background: oklch(0.08 0.02 160);
+    border: 1px solid color-mix(in oklab, var(--neon) 60%, transparent);
     box-shadow:
-      inset 0 0 14px color-mix(in oklab, var(--neon) 25%, transparent),
-      0 0 22px -4px color-mix(in oklab, var(--neon) 70%, transparent);
+      inset 0 0 16px color-mix(in oklab, var(--neon) 22%, transparent),
+      0 0 26px -4px color-mix(in oklab, var(--neon) 70%, transparent),
+      0 12px 24px -14px oklch(0 0 0 / 0.85);
+  }
+
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: inherit;
+    background:
+      linear-gradient(150deg, color-mix(in oklab, var(--neon) 24%, transparent), transparent 42%),
+      linear-gradient(to top, oklch(0 0 0 / 0.45), transparent 46%);
+    box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.14);
+  }
+
+  .brand-mark-photo {
+    transition:
+      transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.4s ease;
+  }
+
+  .brand-mark:hover .brand-mark-photo {
+    transform: scale(1.07);
+    filter: saturate(1.12) contrast(1.05);
   }
 }
 
@@ -603,6 +629,371 @@ code {
 
 @media (prefers-reduced-motion: reduce) {
   .alert-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Transmisión periódica del manifiesto ---------- */
+
+.manifesto-broadcast {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px) scale(0.98);
+  filter: blur(4px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.35s ease,
+    visibility 0s linear 0.45s;
+}
+
+.manifesto-broadcast[data-phase="decoding"],
+.manifesto-broadcast[data-phase="live"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  filter: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.3s ease,
+    visibility 0s;
+}
+
+.manifesto-broadcast[data-phase="leaving"] {
+  opacity: 0;
+  visibility: visible;
+  transform: translateY(8px);
+  filter: blur(2px);
+  transition:
+    opacity 0.34s ease 0.1s,
+    transform 0.34s ease,
+    filter 0.34s ease,
+    visibility 0s linear 0.5s;
+}
+
+.manifesto-broadcast[data-phase="leaving"] .manifesto-card {
+  animation: manifesto-jolt 0.42s steps(2) both;
+}
+
+.manifesto-card {
+  position: relative;
+  width: 100%;
+  max-width: 46rem;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--card) 94%, transparent),
+    color-mix(in oklab, var(--background) 90%, transparent)
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--primary) 24%, transparent),
+    0 0 42px -12px color-mix(in oklab, var(--neon) 75%, transparent),
+    0 26px 48px -26px oklch(0 0 0 / 0.85);
+  padding: 0.6rem 1rem 0.9rem;
+}
+
+.manifesto-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--neon) 9%, transparent) 0,
+    color-mix(in oklab, var(--neon) 9%, transparent) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.manifesto-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--neon) 10%, transparent),
+    transparent
+  );
+  animation: manifesto-sweep 3.6s linear infinite;
+}
+
+.manifesto-beam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--neon) 20%, transparent) 25%,
+    var(--primary) 50%,
+    color-mix(in oklab, var(--neon-2) 90%, transparent) 62%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  filter: drop-shadow(0 0 6px var(--neon));
+  animation: manifesto-beam 2.6s linear infinite;
+}
+
+.manifesto-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px dashed color-mix(in oklab, var(--primary) 32%, transparent);
+  font-family: var(--font-hacker);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.manifesto-rec {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--destructive);
+  box-shadow: 0 0 10px var(--destructive);
+  animation: manifesto-pulse 1.1s steps(1) infinite;
+}
+
+.manifesto-channel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.manifesto-code {
+  margin-left: auto;
+  color: color-mix(in oklab, var(--primary) 82%, var(--foreground));
+  white-space: nowrap;
+}
+
+.manifesto-bars {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.7rem;
+}
+
+.manifesto-bars i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: var(--primary);
+  transform-origin: bottom;
+  animation: manifesto-eq 0.9s ease-in-out infinite;
+}
+
+.manifesto-bars i:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.manifesto-bars i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.manifesto-bars i:nth-child(4) {
+  animation-delay: 0.06s;
+}
+
+.manifesto-bars i:nth-child(5) {
+  animation-delay: 0.24s;
+}
+
+.manifesto-text {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: var(--font-hacker);
+  font-size: clamp(0.88rem, 2.2vw, 1.1rem);
+  line-height: 1.5;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--foreground);
+  text-shadow: 0 0 16px color-mix(in oklab, var(--neon) 40%, transparent);
+}
+
+.manifesto-prompt {
+  margin-right: 0.6ch;
+  color: var(--primary);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--neon) 80%, transparent);
+}
+
+.manifesto-accent {
+  color: var(--primary);
+  text-shadow: 0 0 18px color-mix(in oklab, var(--neon) 85%, transparent);
+}
+
+.manifesto-cursor {
+  display: inline-block;
+  width: 0.58ch;
+  height: 1.02em;
+  margin-left: 0.4ch;
+  vertical-align: -0.14em;
+  background: var(--primary);
+  box-shadow: 0 0 12px var(--neon);
+  animation: manifesto-blink 0.9s steps(1) infinite;
+}
+
+.manifesto-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary), var(--neon-2));
+  box-shadow: 0 0 12px color-mix(in oklab, var(--neon) 80%, transparent);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* Duraciones alineadas con DECODE_MS y HOLD_MS del componente */
+.manifesto-broadcast[data-phase="decoding"] .manifesto-progress {
+  animation: manifesto-load 1.4s linear both;
+}
+
+.manifesto-broadcast[data-phase="live"] .manifesto-progress {
+  animation: manifesto-hold 5.2s linear both;
+}
+
+@keyframes manifesto-beam {
+  from {
+    background-position: 220% 0;
+  }
+  to {
+    background-position: -220% 0;
+  }
+}
+
+@keyframes manifesto-sweep {
+  from {
+    transform: translateY(-140%);
+  }
+  to {
+    transform: translateY(360%);
+  }
+}
+
+@keyframes manifesto-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes manifesto-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes manifesto-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes manifesto-load {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.22);
+  }
+}
+
+@keyframes manifesto-hold {
+  from {
+    transform: scaleX(0.22);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes manifesto-jolt {
+  0% {
+    transform: none;
+    filter: none;
+  }
+  20% {
+    transform: translate(-5px, 1px) skewX(-2deg);
+    filter: drop-shadow(2px 0 0 var(--neon-2));
+  }
+  40% {
+    transform: translate(4px, -1px) skewX(1.5deg);
+    filter: drop-shadow(-2px 0 0 var(--destructive));
+  }
+  60% {
+    transform: translate(-2px, 0);
+    clip-path: inset(0 0 12% 0);
+    filter: drop-shadow(1px 0 0 var(--neon-2));
+  }
+  80% {
+    transform: translate(2px, 1px);
+    clip-path: inset(10% 0 0 0);
+  }
+  100% {
+    transform: none;
+    filter: none;
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manifesto-broadcast {
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+
+  .manifesto-broadcast .manifesto-beam,
+  .manifesto-broadcast .manifesto-rec,
+  .manifesto-broadcast .manifesto-bars i,
+  .manifesto-broadcast .manifesto-cursor {
+    animation: none;
+  }
+
+  .manifesto-broadcast .manifesto-card::after {
+    animation: none;
+    display: none;
+  }
+
+  .manifesto-broadcast[data-phase] .manifesto-progress {
+    animation: none;
+    transform: scaleX(1);
+  }
+
+  .manifesto-broadcast[data-phase="leaving"] .manifesto-card {
     animation: none;
   }
 }
