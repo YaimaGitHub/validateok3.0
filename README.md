@@ -59,7 +59,7 @@ UPLINK_ACCESS_PASSWORD=elige-una-clave-local
 LICENSE_ADMIN_SECRET=elige-un-secreto-largo-y-aleatorio
 ```
 
-`UPLINK_ACCESS_PASSWORD` habilita el acceso a la interfaz; `LICENSE_ADMIN_SECRET` se usa para autorizar el endpoint administrativo de generación de licencias. No se proporcionan secretos de ejemplo en el código y no deben reutilizarse credenciales de producción. Si solo necesitas validar/generar hashes y el endpoint administrativo no forma parte de tu uso, el secreto administrativo puede omitirse.
+`UPLINK_ACCESS_PASSWORD` habilita el acceso a la interfaz; `LICENSE_ADMIN_SECRET` se usa para autorizar el endpoint administrativo de generación de licencias. Si el proyecto tiene varias variables de acceso con nombre numerado (`UPLINK_ACCESS_PASSWORD`, `UPLINK_ACCESS_PASSWORD_2`, `UPLINK_ACCESS_PASSWORD_3`…), se utiliza la de número más alto por ser la más reciente; las demás se ignoran. No se proporcionan secretos de ejemplo en el código y no deben reutilizarse credenciales de producción. Si solo necesitas validar/generar hashes y el endpoint administrativo no forma parte de tu uso, el secreto administrativo puede omitirse.
 
 ## Ejecutar y comprobar
 
