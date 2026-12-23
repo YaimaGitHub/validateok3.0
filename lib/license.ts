@@ -16,11 +16,13 @@ import {
   parseLocalDate,
   parseLicenseKey,
   planRenewal,
+  type BitsellUpdateCode,
   type GeneratedLicense,
   type GenerateLicenseInput,
   type LicInfoRecord,
   type LicenseLifecycleState,
   type ParsedLicenseKey,
+  type ReissueLicenseInput,
   type RenewalInfo,
   type ValidateExistingLicenseInput,
   type ValidationResult,
@@ -38,9 +40,12 @@ export class LicenseGenerationError extends Error {
 
 export { parseLicenseKey }
 
-// UPLINK emite y acepta hashes $2b$ (el prefijo que genera bcryptjs). Al validar también se aceptan
-// $2a$ y $2y$ (PHP password_hash): son el mismo algoritmo y bcryptjs entiende $2a$/$2b$.
+// Al validar se aceptan $2a$, $2b$ y $2y$: son el mismo algoritmo y bcryptjs entiende los tres.
 const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2b$")
+
+// UPLINK y BITSELL verifican con password_verify de PHP, cuyo formato nativo es $2y$ (password_hash).
+// El cuerpo bcrypt de bcryptjs es idéntico; solo se cambia el prefijo para que PHP lo acepte siempre.
+const toPhpBcryptHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
@@ -82,6 +87,7 @@ export async function generateLicense(
   const { licenseId, ownerName } = input
   let { validityDays, activationDate } = input
   let renewal: RenewalInfo | undefined
+  let previousActivationDate: string | undefined
 
   if (input.renewal) {
     const previous = await validateLicense(input.renewal.previousLicenseKey, now)
@@ -107,6 +113,7 @@ export async function generateLicense(
 
     activationDate = plan.activationDate
     validityDays = plan.validityDays
+    previousActivationDate = previous.parsedData.activationDate
     renewal = {
       mode: input.renewal.mode,
       previousLicenseId: previous.parsedData.licenseId,
@@ -121,7 +128,7 @@ export async function generateLicense(
     throw new LicenseGenerationError("Los datos de la licencia superan el límite de verificación. Acorte el nombre del propietario.")
   }
 
-  const hashString = await bcrypt.hash(validationString, BCRYPT_COST)
+  const hashString = toPhpBcryptHash(await bcrypt.hash(validationString, BCRYPT_COST))
 
   // Formato: {hash_bcrypt}@{license_id}@{fecha_activacion}@{dias_validez}@{nombre_propietario}
   const fullLicenseKey = [hashString, licenseId, activationDate, validityDays, ownerName].join(
@@ -148,6 +155,15 @@ export async function generateLicense(
     license_id: licenseId,
   }
 
+  const bitsellUpdateCode = await createBitsellUpdateCode({
+    hashString,
+    activationDate,
+    validityDays,
+    ownerName,
+    expirationDate: verification.expirationDate,
+    originalActivationDate: previousActivationDate,
+  })
+
   return {
     licenseId,
     ownerName,
@@ -166,6 +182,77 @@ export async function generateLicense(
       isPending: Boolean(verification.isPending),
     },
     renewal,
+    bitsellUpdateCode,
+  }
+}
+
+/**
+ * Construye el código {hash}@{días} que valida la pantalla «Actualizar licencia» de BITSELL.
+ * BITSELL conserva el init de lic_info y solo guarda qty y string, así que el hash debe firmar
+ * ese init original con los días totales hasta el vencimiento deseado (init + días = vencimiento).
+ */
+async function createBitsellUpdateCode(params: {
+  hashString: string
+  activationDate: string
+  validityDays: number
+  ownerName: string
+  expirationDate: string
+  originalActivationDate?: string
+}): Promise<BitsellUpdateCode | undefined> {
+  const baseDate = params.originalActivationDate ?? params.activationDate
+  const baseStart = parseLocalDate(baseDate)
+  const expiration = parseLocalDate(params.expirationDate)
+  if (!baseStart || !expiration) return undefined
+
+  const validityDays = daysBetween(baseStart, expiration)
+  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) {
+    return undefined
+  }
+
+  const validationString = generateValidationString(baseDate, validityDays, params.ownerName)
+  if (exceedsBcryptLimit(validationString)) return undefined
+
+  const hashString =
+    baseDate === params.activationDate && validityDays === params.validityDays
+      ? params.hashString
+      : toPhpBcryptHash(await bcrypt.hash(validationString, BCRYPT_COST))
+
+  return {
+    code: [hashString, validityDays].join(LICENSE_KEY_SEPARATOR),
+    hashString,
+    activationDate: baseDate,
+    validityDays,
+    expirationDate: params.expirationDate,
+  }
+}
+
+/**
+ * Reemite una licencia válida sobre una existente conservando (o corrigiendo) ID, propietario,
+ * fecha de activación y días totales. No exige que la licencia anterior verifique: sirve para
+ * reparar filas lic_info con hash dañado, vencido o firmado con otro formato.
+ */
+export async function reissueLicense(
+  input: ReissueLicenseInput,
+  now: Date = new Date()
+): Promise<GeneratedLicense> {
+  const { previousActivationDate, ...licenseInput } = input
+  const license = await generateLicense(licenseInput, now)
+
+  const bitsellUpdateCode = previousActivationDate
+    ? await createBitsellUpdateCode({
+        hashString: license.hashString,
+        activationDate: license.activationDate,
+        validityDays: license.validityDays,
+        ownerName: license.ownerName,
+        expirationDate: license.expirationDate,
+        originalActivationDate: previousActivationDate,
+      })
+    : license.bitsellUpdateCode
+
+  return {
+    ...license,
+    bitsellUpdateCode,
+    sqlStatement: `-- Reemisión: sustituye la licencia existente ${license.licenseId} de ${license.ownerName}.\n${license.sqlStatement}`,
   }
 }
 

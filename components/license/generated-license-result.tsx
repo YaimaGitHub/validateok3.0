@@ -6,9 +6,15 @@ import type { GeneratedLicense } from "@/lib/license-types"
 
 interface GeneratedLicenseResultProps {
   license: GeneratedLicense
+  title?: string
+  description?: string
 }
 
-export function GeneratedLicenseResult({ license }: GeneratedLicenseResultProps) {
+export function GeneratedLicenseResult({
+  license,
+  title = "Licencia generada",
+  description = "Entregue la clave al cliente y ejecute el SQL en la base de datos bd_pos.",
+}: GeneratedLicenseResultProps) {
   const details = [
     { label: "ID de licencia", value: license.licenseId, mono: true },
     { label: "Propietario", value: license.ownerName, mono: false },
@@ -16,31 +22,57 @@ export function GeneratedLicenseResult({ license }: GeneratedLicenseResultProps)
     { label: "Días de validez", value: `${license.validityDays.toLocaleString("es-ES")} días`, mono: false },
     { label: "Vencimiento", value: license.expirationDate, mono: true },
   ]
-  const { renewal, verification } = license
+  const { renewal, verification, bitsellUpdateCode } = license
 
   return (
     <Card className="surface-elevated reveal-result border-success/40 bg-success/5">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
-          Licencia generada
+          {title}
         </CardTitle>
-        <CardDescription>
-          Entregue la clave al cliente y ejecute el SQL en la base de datos bd_pos.
-        </CardDescription>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {bitsellUpdateCode && (
+          <section className="space-y-3" aria-labelledby="license-bitsell-title">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="license-bitsell-title" className="flex items-center gap-2 font-semibold text-foreground">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Código para «Actualizar licencia» (BITSELL)
+              </h3>
+              <CopyButton value={bitsellUpdateCode.code} label="Copiar código" />
+            </div>
+            <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
+              {bitsellUpdateCode.code}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Péguelo en la opción <span className="font-medium text-foreground">Actualizar licencia</span> del
+              sistema BITSELL. Firma la fecha de activación {bitsellUpdateCode.activationDate} con{" "}
+              {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha (vence el{" "}
+              {bitsellUpdateCode.expirationDate}); BITSELL solo actualiza los días y la firma, no cambia la fecha de
+              activación ni el propietario.
+              {bitsellUpdateCode.activationDate !== license.activationDate &&
+                ` El SQL sí cambia la fecha de activación a ${license.activationDate}.`}
+            </p>
+          </section>
+        )}
+
         <section className="space-y-3" aria-labelledby="license-key-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="license-key-title" className="flex items-center gap-2 font-semibold text-foreground">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
-              Clave de licencia
+              Clave de licencia (instalación UPLINK)
             </h3>
             <CopyButton value={license.fullLicenseKey} label="Copiar clave" />
           </div>
           <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
             {license.fullLicenseKey}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Formato de 5 partes: hash@id@fecha@días@propietario. Úsela en la activación manual del instalador, no en
+            «Actualizar licencia», que espera el código de dos partes.
           </p>
         </section>
 

@@ -19,7 +19,9 @@ export function LicenseFormatCard() {
           <code className="rounded bg-background px-1 font-mono text-foreground">
             {"{fecha}-{dias}-{nombre}"}
           </code>{" "}
-          y se guarda con prefijo <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>, igual que en la tabla lic_info. El ID de licencia viaja en la clave pero no entra en la firma.
+          y se guarda con prefijo <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code>,
+          el formato nativo de <code className="rounded bg-background px-1 font-mono text-foreground">password_hash</code>{" "}
+          de PHP que verifican UPLINK y BITSELL. El ID de licencia viaja en la clave pero no entra en la firma.
         </p>
 
         <p className="text-muted-foreground">
@@ -27,28 +29,36 @@ export function LicenseFormatCard() {
           <code className="rounded bg-background px-1 font-mono text-foreground">
             {"{fecha}-{días}-{propietario}"}
           </code>
-          . UPLINK emite hashes <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>; al
-          validar se aceptan <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>,{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code> (PHP password_hash) y{" "}
+          . Al validar se aceptan hashes{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code>,{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code> y{" "}
           <code className="rounded bg-background px-1 font-mono text-foreground">$2a$</code>, con un costo entre 10 y
           14.
         </p>
 
         <p className="text-muted-foreground">
-          Los códigos manuales de BITSELL (<code className="rounded bg-background px-1 font-mono text-foreground">
-            {"{hash}@{días}"}
-          </code>
-          ) firman el <code className="rounded bg-background px-1 font-mono text-foreground">init</code>, los días y el
-          propietario de <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>; en sus
-          renovaciones el <code className="rounded bg-background px-1 font-mono text-foreground">init</code> no cambia
-          y <code className="rounded bg-background px-1 font-mono text-foreground">qty</code> pasa a ser el total de
-          días desde esa fecha. Valídalos en{" "}
-          <span className="font-medium text-foreground">Validar existente</span> junto con la fecha de activación y el
-          propietario (el ID se muestra pero no entra en la firma). Ese formulario también rellena los campos al pegar
-          una clave UPLINK completa, un SQL <code className="rounded bg-background px-1 font-mono text-foreground">INSERT</code>/
+          La pantalla <span className="font-medium text-foreground">Actualizar licencia</span> de BITSELL espera el
+          código manual{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">{"{hash}@{días}"}</code>, donde el hash
+          firma el <code className="rounded bg-background px-1 font-mono text-foreground">init</code> que ya está en{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>, los días totales y el
+          propietario. BITSELL solo actualiza <code className="rounded bg-background px-1 font-mono text-foreground">qty</code>{" "}
+          y <code className="rounded bg-background px-1 font-mono text-foreground">string</code>: el{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">init</code> no cambia y los días son
+          el total desde esa fecha, no los restantes. Por eso la clave UPLINK de 5 partes no sirve en esa pantalla.
+          Cada licencia generada incluye su código BITSELL listo para pegar; si la licencia ya está instalada, esa es la
+          vía rápida, y si se cambia la fecha de activación conviene aplicar el SQL.
+        </p>
+
+        <p className="text-muted-foreground">
+          En <span className="font-medium text-foreground">Validar existente</span> puede pegar el hash, una clave
+          UPLINK completa, un código{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code> o el SQL{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">INSERT</code>/
           <code className="rounded bg-background px-1 font-mono text-foreground">UPDATE</code> de{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code> o un código{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code>.
+          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code> para rellenar los
+          campos. Desde ese mismo formulario puede reemitir una licencia válida con esos datos (o solo con el ID y el
+          propietario) para sustituir la existente aunque su hash anterior esté dañado o vencido.
         </p>
 
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">

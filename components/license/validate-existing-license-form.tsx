@@ -1,19 +1,28 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { Calendar, Clock, Database, Hash, KeyRound, User } from "lucide-react"
+import { AlertCircle, Calendar, Clock, Database, Hash, KeyRound, Lock, RefreshCw, ShieldCheck, User } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { LicenseField } from "@/components/license/license-field"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
+import { useLocalNow } from "@/hooks/use-local-now"
 import {
   MAX_VALIDITY_DAYS,
+  calculateExpirationDate,
+  daysBetween,
+  formatIsoDate,
   parseLegacyLicenseCode,
   parseLicInfoSql,
   parseLicenseKey,
+  parseLocalDate,
+  reissueLicenseInputSchema,
   validateExistingLicenseInputSchema,
+  type GeneratedLicense,
   type ParsedLicenseKey,
   type ValidationResult,
 } from "@/lib/license-types"
@@ -37,12 +46,30 @@ const EMPTY_VALUES: ExistingLicenseValues = {
   validityDays: "",
 }
 
+const DEFAULT_REISSUE_DAYS = "365"
+
 export function ValidateExistingLicenseForm() {
   const [values, setValues] = useState<ExistingLicenseValues>(EMPTY_VALUES)
   const [fieldErrors, setFieldErrors] = useState<ExistingLicenseErrors>({})
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null)
   const [isValidating, setIsValidating] = useState(false)
   const [detectedSource, setDetectedSource] = useState<"key" | "sql" | "legacy" | null>(null)
+  const [parsedActivationDate, setParsedActivationDate] = useState<string | null>(null)
+  const [adminSecret, setAdminSecret] = useState("")
+  const [reissueResult, setReissueResult] = useState<GeneratedLicense | null>(null)
+  const [reissueError, setReissueError] = useState<string | null>(null)
+  const [isReissuing, setIsReissuing] = useState(false)
+  const today = useLocalNow()
+
+  const todayIso = today ? formatIsoDate(today) : ""
+  const reissueActivationDate = values.activationDate || todayIso
+  const reissueValidityDays = values.validityDays.trim() ? values.validityDays : DEFAULT_REISSUE_DAYS
+  const reissueExpiration = reissueActivationDate
+    ? calculateExpirationDate(reissueActivationDate, Number(reissueValidityDays))
+    : null
+  const reissueExpirationDate = reissueExpiration ? parseLocalDate(reissueExpiration) : null
+  const reissueDaysRemaining =
+    reissueExpirationDate && today ? daysBetween(today, reissueExpirationDate) : null
 
   const updateField = (field: ExistingLicenseField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -58,6 +85,9 @@ export function ValidateExistingLicenseForm() {
     })
     setFieldErrors({})
     setDetectedSource(source)
+    setParsedActivationDate(parsed.activationDate)
+    setReissueResult(null)
+    setReissueError(null)
   }
 
   const handleHashChange = (text: string) => {
@@ -84,10 +114,12 @@ export function ValidateExistingLicenseForm() {
       }))
       setFieldErrors({})
       setDetectedSource("legacy")
+      setParsedActivationDate(null)
       return
     }
 
     setDetectedSource(null)
+    setParsedActivationDate(null)
     updateField("hashString", text)
   }
 
@@ -133,6 +165,62 @@ export function ValidateExistingLicenseForm() {
     setFieldErrors({})
     setValidationResult(null)
     setDetectedSource(null)
+    setParsedActivationDate(null)
+    setReissueResult(null)
+    setReissueError(null)
+  }
+
+  const handleReissue = async () => {
+    const parsed = reissueLicenseInputSchema.safeParse({
+      licenseId: values.licenseId,
+      ownerName: values.ownerName,
+      activationDate: reissueActivationDate,
+      validityDays: reissueValidityDays,
+      previousActivationDate: parsedActivationDate ?? undefined,
+    })
+    if (!parsed.success) {
+      setReissueResult(null)
+      setReissueError(parsed.error.issues[0]?.message ?? "Datos de licencia inválidos")
+      return
+    }
+
+    setReissueError(null)
+    setIsReissuing(true)
+
+    try {
+      const response = await fetch("/api/license/reissue", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-license-admin-secret": adminSecret,
+        },
+        body: JSON.stringify(parsed.data),
+      })
+      const data = await response.json()
+
+      if (!response.ok) {
+        setReissueResult(null)
+        setReissueError(data.error ?? "No se pudo reemitir la licencia")
+        return
+      }
+
+      setReissueResult(data as GeneratedLicense)
+    } catch {
+      setReissueResult(null)
+      setReissueError("No se pudo conectar con el servidor de licencias")
+    } finally {
+      setIsReissuing(false)
+    }
+  }
+
+  const activateToday = () => {
+    if (todayIso) updateField("activationDate", todayIso)
+  }
+
+  const addValidityDays = (extraDays: number) => {
+    const currentDays = Number(reissueValidityDays)
+    const baseDays = Number.isFinite(currentDays) && currentDays > 0 ? currentDays : 0
+    updateField("validityDays", String(Math.min(MAX_VALIDITY_DAYS, baseDays + extraDays)))
   }
 
   return (
@@ -300,6 +388,115 @@ export function ValidateExistingLicenseForm() {
 
       <section aria-live="polite" aria-label="Resultado de la validación de la licencia existente">
         {validationResult && <LicenseValidationResult result={validationResult} />}
+      </section>
+
+      <Card className="surface-elevated border-primary/30">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
+            Reemitir licencia válida sobre la existente
+          </CardTitle>
+          <CardDescription>
+            Genere una firma nueva y válida con el ID de licencia, el propietario, la fecha de activación y los días
+            indicados arriba. No necesita que el hash anterior sea válido: el código BITSELL (
+            <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code>) actualiza la
+            licencia instalada y el SQL sustituye la fila{" "}
+            <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>, aplicándose por
+            encima de la licencia actual. Si deja la fecha vacía se usa la de hoy y, si deja los días vacíos, 365.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-5">
+          {reissueExpiration ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-background/60 p-3 text-sm">
+              <span className="text-muted-foreground">Con los datos actuales:</span>
+              <span className="font-mono text-foreground">{values.licenseId || "Sin ID"}</span>
+              <span className="text-foreground">{values.ownerName || "Sin propietario"}</span>
+              <span className="text-muted-foreground">
+                activa el <span className="font-mono text-foreground">{reissueActivationDate}</span>, vence el{" "}
+                <span className="font-mono text-foreground">{reissueExpiration}</span>
+              </span>
+              {reissueDaysRemaining !== null && (
+                <span className="text-foreground">
+                  {reissueDaysRemaining < 0
+                    ? `vencida hace ${Math.abs(reissueDaysRemaining).toLocaleString("es-ES")} días`
+                    : reissueDaysRemaining === 0
+                      ? "vence hoy"
+                      : `${reissueDaysRemaining.toLocaleString("es-ES")} días restantes`}
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Complete el ID, el propietario y los días para ver el vencimiento de la licencia reemitida.
+            </p>
+          )}
+
+          {reissueDaysRemaining !== null && reissueDaysRemaining < 0 && (
+            <p role="status" className="rounded-md border border-warning/60 bg-warning/10 p-3 text-sm text-foreground">
+              Con esa fecha y esos días la licencia reemitida nacería vencida. Pulse «Activar hoy» o aumente los días
+              para que quede vigente.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={activateToday} disabled={!todayIso || isReissuing}>
+              Activar hoy
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => addValidityDays(30)} disabled={isReissuing}>
+              +30 días
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => addValidityDays(365)} disabled={isReissuing}>
+              +365 días
+            </Button>
+            {parsedActivationDate && (
+              <span className="text-xs text-muted-foreground">
+                El código BITSELL se firmará sobre la fecha original{" "}
+                <span className="font-mono text-foreground">{parsedActivationDate}</span>.
+              </span>
+            )}
+          </div>
+
+          <LicenseField
+            id="reissueAdminSecret"
+            label="Clave de administrador"
+            icon={Lock}
+            hint="Necesaria para firmar la licencia. Se envía solo en esta petición y no se guarda."
+          >
+            <Input
+              id="reissueAdminSecret"
+              type="password"
+              autoComplete="off"
+              value={adminSecret}
+              onChange={(event) => setAdminSecret(event.target.value)}
+            />
+          </LicenseField>
+
+          {reissueError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>No se pudo reemitir la licencia</AlertTitle>
+              <AlertDescription>{reissueError}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="flex justify-end">
+            <Button type="button" onClick={handleReissue} disabled={isReissuing}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              {isReissuing ? "Generando..." : "Generar licencia válida"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <section aria-live="polite" aria-label="Resultado de la reemisión de la licencia">
+        {reissueResult && (
+          <GeneratedLicenseResult
+            license={reissueResult}
+            title="Licencia reemitida"
+            description="Aplique el SQL en bd_pos o pegue el código BITSELL para sustituir la licencia existente."
+          />
+        )}
       </section>
     </div>
   )

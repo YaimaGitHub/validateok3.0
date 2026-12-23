@@ -261,7 +261,10 @@ export function GenerateLicenseForm() {
                   Renovar una licencia existente (opcional)
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Pegue la clave actual del cliente. Se verifica su firma y la nueva sustituye a la actual al aplicar el SQL.
+                  Pegue la clave actual del cliente. Se verifica su firma y la nueva sustituye a la actual al aplicar
+                  el SQL. El resultado incluye además el código{" "}
+                  <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code> que acepta
+                  «Actualizar licencia» de BITSELL, firmado sobre la fecha de activación original.
                 </p>
               </div>
 

@@ -71,6 +71,19 @@ export interface LicenseVerification {
   isPending: boolean
 }
 
+/**
+ * Código manual que espera la pantalla «Actualizar licencia» de BITSELL: {hash}@{días}.
+ * El hash firma «{init}-{días}-{propietario}» con el init que ya está en lic_info, y los días
+ * son el total (qty) contados desde esa fecha, no los días restantes.
+ */
+export interface BitsellUpdateCode {
+  code: string
+  hashString: string
+  activationDate: string
+  validityDays: number
+  expirationDate: string
+}
+
 export interface GeneratedLicense {
   licenseId: string
   ownerName: string
@@ -84,6 +97,8 @@ export interface GeneratedLicense {
   /** Resultado de validar la clave recién generada con el mismo algoritmo que usa el validador. */
   verification: LicenseVerification
   renewal?: RenewalInfo
+  /** Código para «Actualizar licencia» de BITSELL; falta si no puede firmarse sobre el init existente. */
+  bitsellUpdateCode?: BitsellUpdateCode
 }
 
 export interface ValidationResult {
@@ -471,6 +486,23 @@ export const validateExistingLicenseInputSchema = z
   .superRefine(addBcryptLimitIssue)
 
 export type ValidateExistingLicenseInput = z.infer<typeof validateExistingLicenseInputSchema>
+
+/**
+ * Reemisión: genera una firma nueva y válida con los datos de una licencia existente.
+ * No exige el hash anterior (puede estar dañado o vencido). Si se indica previousActivationDate,
+ * el código BITSELL se firma sobre esa fecha original aunque la activación de la nueva cambie.
+ */
+export const reissueLicenseInputSchema = z
+  .object({
+    licenseId: licenseIdSchema,
+    ownerName: ownerNameSchema,
+    activationDate: activationDateSchema,
+    validityDays: validityDaysSchema,
+    previousActivationDate: activationDateSchema.optional(),
+  })
+  .superRefine(addBcryptLimitIssue)
+
+export type ReissueLicenseInput = z.infer<typeof reissueLicenseInputSchema>
 
 export const validateLicenseInputSchema = z.object({
   licenseKey: z
