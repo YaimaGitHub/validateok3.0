@@ -1,4 +1,4 @@
-import { CheckCircle2, Key, Lock, LogOut } from "lucide-react"
+import { CheckCircle2, Database, Key, Lock, LogOut } from "lucide-react"
 import { logoutAction } from "@/lib/access-actions"
 import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GenerateLicenseForm } from "@/components/license/generate-license-form"
 import { LicenseFormatCard } from "@/components/license/license-format-card"
 import { MasterPasswordHashForm } from "@/components/license/master-password-form"
+import { ValidateExistingLicenseForm } from "@/components/license/validate-existing-license-form"
 import { ValidateLicenseForm } from "@/components/license/validate-license-form"
 
 export default function LicenseGenerator() {
@@ -37,16 +38,36 @@ export default function LicenseGenerator() {
 
       <main className="animate-fade-up mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
         <Tabs defaultValue="generate" className="w-full">
-          <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl bg-muted/70 p-1">
-            <TabsTrigger value="generate" className="license-tab flex items-center gap-2" aria-label="Generar licencia">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1 lg:h-12 lg:grid-cols-4">
+            <TabsTrigger
+              value="generate"
+              className="license-tab flex h-10 items-center gap-2 lg:h-[calc(100%-1px)]"
+              aria-label="Generar licencia"
+            >
               <Key className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Generar licencia</span>
             </TabsTrigger>
-            <TabsTrigger value="validate" className="license-tab flex items-center gap-2" aria-label="Validar licencia">
+            <TabsTrigger
+              value="validate"
+              className="license-tab flex h-10 items-center gap-2 lg:h-[calc(100%-1px)]"
+              aria-label="Validar licencia"
+            >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Validar licencia</span>
             </TabsTrigger>
-            <TabsTrigger value="master" className="license-tab flex items-center gap-2" aria-label="MASTER_PASSWORD_HASH">
+            <TabsTrigger
+              value="existing"
+              className="license-tab flex h-10 items-center gap-2 lg:h-[calc(100%-1px)]"
+              aria-label="Validar licencia existente"
+            >
+              <Database className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Validar existente</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="master"
+              className="license-tab flex h-10 items-center gap-2 lg:h-[calc(100%-1px)]"
+              aria-label="MASTER_PASSWORD_HASH"
+            >
               <Lock className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">MASTER_PASSWORD_HASH</span>
             </TabsTrigger>
@@ -58,6 +79,10 @@ export default function LicenseGenerator() {
 
           <TabsContent value="validate" className="mt-6">
             <ValidateLicenseForm />
+          </TabsContent>
+
+          <TabsContent value="existing" className="mt-6">
+            <ValidateExistingLicenseForm />
           </TabsContent>
 
           <TabsContent value="master" className="mt-6">

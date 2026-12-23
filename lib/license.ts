@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs"
 import {
+  BCRYPT_HASH_PATTERN,
   LICENSE_KEY_SEPARATOR,
   LIC_INFO_ROW_ID,
   MAX_VALIDITY_DAYS,
@@ -15,11 +16,11 @@ import {
   type LicInfoRecord,
   type ParsedLicenseKey,
   type RenewalInfo,
+  type ValidateExistingLicenseInput,
   type ValidationResult,
 } from "@/lib/license-types"
 
 const BCRYPT_COST = 10
-const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 
 /** Error de negocio al generar: el mensaje es apto para mostrarse al usuario (HTTP 400). */
 export class LicenseGenerationError extends Error {
@@ -55,6 +56,17 @@ export function buildLicInfoSql(record: LicInfoRecord, renewal?: RenewalInfo): s
     "  string = VALUES(string),",
     "  license_id = VALUES(license_id);",
   ].join("\n")
+}
+
+/** Reconstruye la clave completa con el mismo formato de 5 partes que separa parseLicenseKey. */
+export function buildLicenseKey(parts: ParsedLicenseKey): string {
+  return [
+    parts.hashString,
+    parts.licenseId,
+    parts.activationDate,
+    parts.validityDays,
+    parts.ownerName,
+  ].join(LICENSE_KEY_SEPARATOR)
 }
 
 export async function generateLicense(
@@ -232,4 +244,16 @@ export async function validateLicense(
     isExpired,
     isPending,
   }
+}
+
+/**
+ * Valida una licencia existente o inválida a partir de los datos de su fila lic_info
+ * (hash, license_id, fecha de activación, días de validez y propietario).
+ * La firma bcrypt cubre fecha-días-propietario; el ID viaja en la clave sin firmarse.
+ */
+export async function validateExistingLicense(
+  input: ValidateExistingLicenseInput,
+  now: Date = new Date()
+): Promise<ValidationResult> {
+  return validateLicense(buildLicenseKey(input), now)
 }

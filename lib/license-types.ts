@@ -7,6 +7,9 @@ export const MAX_VALIDITY_DAYS = 36500
 // bcrypt solo usa los primeros 72 bytes: una cadena más larga se truncaría y un cambio posterior pasaría desapercibido.
 export const BCRYPT_MAX_BYTES = 72
 
+// Acepta hashes de PHP password_hash ($2y$), bcryptjs ($2b$) y versiones antiguas ($2a$).
+export const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
+
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export interface LicInfoRecord {
@@ -192,6 +195,16 @@ const ownerNameSchema = z
   .max(120, "El nombre no puede superar 120 caracteres")
   .regex(/^[^\u0000-\u001F\u007F@]+$/, "El nombre no puede contener caracteres de control ni el carácter @")
 
+const validityDaysSchema = z.coerce
+  .number({ invalid_type_error: "Los días de validez deben ser un número" })
+  .int("Los días de validez deben ser un número entero")
+  .min(1, "Los días de validez deben ser al menos 1")
+  .max(MAX_VALIDITY_DAYS, `Los días de validez no pueden superar ${MAX_VALIDITY_DAYS}`)
+
+const activationDateSchema = z
+  .string()
+  .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)")
+
 const renewalSchema = z.object({
   previousLicenseKey: z
     .string()
@@ -201,19 +214,10 @@ const renewalSchema = z.object({
   mode: z.enum(["replace", "extend"], { errorMap: () => ({ message: "Modo de renovación inválido" }) }),
 })
 
-export const generateLicenseInputSchema = z.object({
-  licenseId: licenseIdSchema,
-  ownerName: ownerNameSchema,
-  validityDays: z.coerce
-    .number({ invalid_type_error: "Los días de validez deben ser un número" })
-    .int("Los días de validez deben ser un número entero")
-    .min(1, "Los días de validez deben ser al menos 1")
-    .max(MAX_VALIDITY_DAYS, `Los días de validez no pueden superar ${MAX_VALIDITY_DAYS}`),
-  activationDate: z
-    .string()
-    .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)"),
-  renewal: renewalSchema.optional(),
-}).superRefine((input, ctx) => {
+function addBcryptLimitIssue(
+  input: { activationDate: string; validityDays: number; ownerName: string },
+  ctx: z.RefinementCtx
+) {
   const validationString = generateValidationString(
     input.activationDate,
     input.validityDays,
@@ -226,9 +230,50 @@ export const generateLicenseInputSchema = z.object({
       message: `Los datos de la licencia superan ${BCRYPT_MAX_BYTES} bytes. Acorte el nombre del propietario.`,
     })
   }
-})
+}
+
+export const generateLicenseInputSchema = z.object({
+  licenseId: licenseIdSchema,
+  ownerName: ownerNameSchema,
+  validityDays: validityDaysSchema,
+  activationDate: activationDateSchema,
+  renewal: renewalSchema.optional(),
+}).superRefine(addBcryptLimitIssue)
 
 export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>
+
+/** Valida una licencia existente reconstruida con los datos de su fila lic_info. */
+export const validateExistingLicenseInputSchema = z
+  .object({
+    hashString: z
+      .string()
+      .trim()
+      .min(1, "Pegue el hash bcrypt de la licencia")
+      .max(512, "El hash es demasiado largo")
+      .superRefine((value, ctx) => {
+        const expectedLength = 60
+        if (value.length !== expectedLength) {
+          ctx.addIssue({
+            code: "custom",
+            message: `El hash bcrypt debe tener ${expectedLength} caracteres y este tiene ${value.length}. Verifique que se copió completo.`,
+          })
+          return
+        }
+        if (!BCRYPT_HASH_PATTERN.test(value)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Formato de hash inválido. Use un hash bcrypt como $2y$10$...",
+          })
+        }
+      }),
+    licenseId: licenseIdSchema,
+    ownerName: ownerNameSchema,
+    activationDate: activationDateSchema,
+    validityDays: validityDaysSchema,
+  })
+  .superRefine(addBcryptLimitIssue)
+
+export type ValidateExistingLicenseInput = z.infer<typeof validateExistingLicenseInputSchema>
 
 export const validateLicenseInputSchema = z.object({
   licenseKey: z
