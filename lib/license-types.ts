@@ -10,6 +10,14 @@ export const BCRYPT_MAX_BYTES = 72
 // Acepta hashes de PHP password_hash ($2y$), bcryptjs ($2b$) y versiones antiguas ($2a$).
 export const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/
 
+// Costo bcrypt aceptado. Por debajo de 10 la firma es débil y un costo muy alto (p. ej. 31) permite
+// bloquear el servidor enviando una clave manipulada.
+export const MIN_BCRYPT_COST = 10
+export const MAX_BCRYPT_COST = 14
+
+// Mismos 7 días que BITSELL usa para avisar que la licencia está por vencer.
+export const EXPIRING_SOON_DAYS = 7
+
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export interface LicInfoRecord {
@@ -28,6 +36,16 @@ export interface ParsedLicenseKey {
   validityDays: number
   ownerName: string
 }
+
+/** Código manual de BITSELL: {hash}@{días}. El hash firma "{init}-{días}-{owner}" de lic_info. */
+export interface LegacyLicenseCode {
+  hashString: string
+  validityDays: number
+}
+
+export type LicenseInputFormat = "uplink" | "legacy" | "unknown"
+
+export type LicenseLifecycleState = "valid" | "expiring" | "expires_today" | "expired" | "not_started"
 
 export type RenewalMode = "replace" | "extend"
 
@@ -76,6 +94,7 @@ export interface ValidationResult {
   daysRemaining?: number
   isExpired?: boolean
   isPending?: boolean
+  state?: LicenseLifecycleState
 }
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000
@@ -132,10 +151,24 @@ export function generateLicenseId(): string {
 
 // Sin ceros a la izquierda: "0365" y "365" firman el mismo dato, pero deben ser una sola clave válida.
 const CANONICAL_VALIDITY_DAYS_PATTERN = /^[1-9]\d*$/
+const INVISIBLE_CHARACTERS_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g
+
+/**
+ * Limpia una clave pegada desde correo o mensajería: quita caracteres invisibles y saltos de línea,
+ * y espacios alrededor de cada parte. El propietario solo se recorta en los extremos.
+ */
+export function normalizeLicenseKey(raw: string): string {
+  return raw
+    .replace(INVISIBLE_CHARACTERS_PATTERN, "")
+    .replace(/[\r\n\t]+/g, "")
+    .split(LICENSE_KEY_SEPARATOR)
+    .map((part) => part.trim())
+    .join(LICENSE_KEY_SEPARATOR)
+}
 
 /** Separa una clave en sus 5 partes sin comprobar la firma. */
 export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
-  const parts = licenseKey.trim().split(LICENSE_KEY_SEPARATOR)
+  const parts = normalizeLicenseKey(licenseKey).split(LICENSE_KEY_SEPARATOR)
   if (parts.length !== 5) return null
 
   const [hashString, licenseId, activationDate, validityDaysText, ownerName] = parts
@@ -148,6 +181,152 @@ export function parseLicenseKey(licenseKey: string): ParsedLicenseKey | null {
     validityDays: Number(validityDaysText),
     ownerName,
   }
+}
+
+const LEGACY_CODE_PATTERN = /^(\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53})@(\d+)$/
+
+/**
+ * Código manual de BITSELL (y de su renovación online): {hash}@{días}. El hash firma
+ * "{init}-{días}-{owner}" con los datos de lic_info, así que el código no puede validarse solo.
+ */
+export function parseLegacyLicenseCode(code: string): LegacyLicenseCode | null {
+  const match = LEGACY_CODE_PATTERN.exec(normalizeLicenseKey(code))
+  if (!match) return null
+
+  const validityDays = Number(match[2])
+  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) return null
+
+  return { hashString: match[1], validityDays }
+}
+
+export function detectLicenseInputFormat(raw: string): LicenseInputFormat {
+  if (parseLicenseKey(raw)) return "uplink"
+  if (parseLegacyLicenseCode(raw)) return "legacy"
+  return "unknown"
+}
+
+interface SqlRow {
+  [column: string]: string | null | undefined
+}
+
+function readSqlString(sql: string, start: number): { value: string; next: number } | null {
+  const quote = sql[start]
+  const escapes: Record<string, string> = { n: "\n", r: "\r", t: "\t", "0": "\0" }
+  let value = ""
+  let index = start + 1
+
+  while (index < sql.length) {
+    const char = sql[index]
+    if (char === "\\") {
+      const escaped = sql[index + 1]
+      if (escaped === undefined) return null
+      value += escapes[escaped] ?? escaped
+      index += 2
+      continue
+    }
+    if (char === quote) {
+      if (sql[index + 1] === quote) {
+        value += quote
+        index += 2
+        continue
+      }
+      return { value, next: index + 1 }
+    }
+    value += char
+    index += 1
+  }
+  return null
+}
+
+function readSqlValue(sql: string, start: number): { value: string | null; next: number } | null {
+  let index = start
+  while (index < sql.length && /\s/.test(sql[index])) index += 1
+
+  if (sql[index] === "'" || sql[index] === '"') {
+    const parsed = readSqlString(sql, index)
+    return parsed ? { value: parsed.value, next: parsed.next } : null
+  }
+
+  let end = index
+  while (end < sql.length && sql[end] !== "," && sql[end] !== ")" && !/\s/.test(sql[end])) end += 1
+  const token = sql.slice(index, end)
+  if (!token) return null
+  return { value: /^null$/i.test(token) ? null : token, next: end }
+}
+
+function licenseKeyFromLicInfoRow(row: SqlRow): ParsedLicenseKey | null {
+  const hashString = row.string?.trim()
+  const licenseId = (row.license_id ?? row.licenseid)?.trim()
+  const activationDate = row.init?.trim()
+  const validityDaysText = row.qty?.trim()
+  const ownerName = row.owner?.trim()
+  if (!hashString || !licenseId || !activationDate || !validityDaysText || !ownerName) return null
+
+  const validityDays = Number(validityDaysText)
+  if (!Number.isInteger(validityDays)) return null
+
+  return { hashString, licenseId, activationDate, validityDays, ownerName }
+}
+
+/**
+ * Lee la fila lic_info desde una sentencia SQL (INSERT con lista de columnas o UPDATE ... SET),
+ * como las que exporta phpMyAdmin o genera esta aplicación. Devuelve los datos para el formulario.
+ */
+export function parseLicInfoSql(sql: string): ParsedLicenseKey | null {
+  const input = sql.trim()
+  const insert =
+    /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?(?:[A-Za-z0-9_]+[`"]?\.)?[`"]?lic_info[`"]?\s*\(([^)]*)\)\s*VALUES\s*\(/i.exec(
+      input
+    )
+  if (insert) {
+    const columns = insert[1].split(",").map((column) => column.replace(/[`"\s]/g, "").toLowerCase())
+    const values: (string | null)[] = []
+    let index = insert.index + insert[0].length
+
+    while (index < input.length) {
+      const parsed = readSqlValue(input, index)
+      if (!parsed) return null
+      values.push(parsed.value)
+      index = parsed.next
+      while (index < input.length && /\s/.test(input[index])) index += 1
+      if (input[index] === ",") {
+        index += 1
+        continue
+      }
+      break
+    }
+    if (input[index] !== ")" || columns.length !== values.length) return null
+
+    const row: SqlRow = {}
+    columns.forEach((column, position) => {
+      row[column] = values[position]
+    })
+    return licenseKeyFromLicInfoRow(row)
+  }
+
+  const update = /UPDATE\s+[`"]?(?:[A-Za-z0-9_]+[`"]?\.)?[`"]?lic_info[`"]?\s+SET\s+/i.exec(input)
+  if (!update) return null
+
+  const row: SqlRow = {}
+  let index = update.index + update[0].length
+  while (index < input.length) {
+    const assignment = /^[`"]?([A-Za-z_][A-Za-z0-9_]*)[`"]?\s*=\s*/.exec(input.slice(index))
+    if (!assignment) break
+    index += assignment[0].length
+
+    const parsed = readSqlValue(input, index)
+    if (!parsed) return null
+    row[assignment[1].toLowerCase()] = parsed.value
+    index = parsed.next
+    while (index < input.length && /\s/.test(input[index])) index += 1
+    if (input[index] === ",") {
+      index += 1
+      while (index < input.length && /\s/.test(input[index])) index += 1
+      continue
+    }
+    break
+  }
+  return licenseKeyFromLicInfoRow(row)
 }
 
 export interface RenewalPlan {
@@ -179,6 +358,17 @@ export function planRenewal(
 
 export function exceedsBcryptLimit(value: string): boolean {
   return new TextEncoder().encode(value).length > BCRYPT_MAX_BYTES
+}
+
+/** Costo bcrypt de un hash ($2a$/$2b$/$2y$), o null si el prefijo no es de bcrypt. */
+export function getBcryptCost(hash: string): number | null {
+  const match = /^\$2[aby]\$(\d{2})\$/.exec(hash)
+  return match ? Number(match[1]) : null
+}
+
+export function isBcryptCostAllowed(hash: string): boolean {
+  const cost = getBcryptCost(hash)
+  return cost !== null && cost >= MIN_BCRYPT_COST && cost <= MAX_BCRYPT_COST
 }
 
 const licenseIdSchema = z
@@ -263,6 +453,13 @@ export const validateExistingLicenseInputSchema = z
           ctx.addIssue({
             code: "custom",
             message: "Formato de hash inválido. Use un hash bcrypt como $2y$10$...",
+          })
+          return
+        }
+        if (!isBcryptCostAllowed(value)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `El hash usa un costo bcrypt no permitido. Use un costo entre ${MIN_BCRYPT_COST} y ${MAX_BCRYPT_COST}.`,
           })
         }
       }),

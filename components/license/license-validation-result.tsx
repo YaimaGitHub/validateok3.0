@@ -71,6 +71,8 @@ export function LicenseValidationResult({ result }: LicenseValidationResultProps
   const style = STATUS_STYLES[status]
   const StatusIcon = style.icon
   const parsed = result.parsedData
+  const hashMatch = parsed ? /^\$2([aby])\$(\d{2})\$/.exec(parsed.hashString) : null
+  const isExpiringSoon = result.isValid && (result.state === "expiring" || result.state === "expires_today")
 
   const details: { label: string; value: string; mono: boolean }[] = []
   if (parsed) {
@@ -80,12 +82,22 @@ export function LicenseValidationResult({ result }: LicenseValidationResultProps
       { label: "Fecha de activación", value: parsed.activationDate, mono: true },
       { label: "Días de validez", value: `${parsed.validityDays.toLocaleString("es-ES")} días`, mono: false }
     )
+    if (hashMatch) {
+      const [, version, cost] = hashMatch
+      const origin =
+        version === "y" ? "PHP password_hash / BITSELL" : version === "b" ? "bcryptjs / UPLINK" : "bcrypt clásico"
+      details.push({ label: "Firma bcrypt", value: `$2${version}$${cost} · ${origin}`, mono: false })
+    }
   }
   if (result.expirationDate) {
     details.push({ label: "Fecha de expiración", value: result.expirationDate, mono: true })
   }
-  if (result.isValid && !result.isExpired && result.daysRemaining !== undefined) {
-    details.push({ label: "Días restantes", value: String(result.daysRemaining), mono: false })
+  if (result.isValid && !result.isPending && result.daysRemaining !== undefined) {
+    details.push(
+      result.isExpired
+        ? { label: "Días vencidos", value: String(Math.abs(result.daysRemaining)), mono: false }
+        : { label: "Días restantes", value: String(result.daysRemaining), mono: false }
+    )
   }
 
   return (
@@ -102,6 +114,14 @@ export function LicenseValidationResult({ result }: LicenseValidationResultProps
 
       <CardContent className="space-y-5">
         <p className="text-sm font-medium text-foreground">{result.message}</p>
+
+        {isExpiringSoon && (
+          <p role="status" className="rounded-md border border-warning/60 bg-warning/10 p-3 text-sm text-foreground">
+            {result.state === "expires_today"
+              ? "Atención: la licencia vence hoy."
+              : `Atención: la licencia vence en ${result.daysRemaining} días.`}
+          </p>
+        )}
 
         {details.length > 0 && (
           <>

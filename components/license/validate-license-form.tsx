@@ -85,7 +85,8 @@ export function ValidateLicenseForm() {
                 </p>
               ) : (
                 <p id="licenseKey-hint" className="text-xs text-muted-foreground">
-                  Formato: hash@id_licencia@fecha@dias@propietario
+                  Formato: hash@id_licencia@fecha@dias@propietario. Los códigos manuales BITSELL (hash@días) se
+                  validan en «Validar existente» junto con los datos de lic_info.
                 </p>
               )}
             </div>

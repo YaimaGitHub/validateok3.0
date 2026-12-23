@@ -1,19 +1,25 @@
 import bcrypt from "bcryptjs"
 import {
   BCRYPT_HASH_PATTERN,
+  EXPIRING_SOON_DAYS,
   LICENSE_KEY_SEPARATOR,
   LIC_INFO_ROW_ID,
+  MAX_BCRYPT_COST,
   MAX_VALIDITY_DAYS,
+  MIN_BCRYPT_COST,
   daysBetween,
   exceedsBcryptLimit,
   formatIsoDate,
   generateValidationString,
+  isBcryptCostAllowed,
+  parseLegacyLicenseCode,
   parseLocalDate,
   parseLicenseKey,
   planRenewal,
   type GeneratedLicense,
   type GenerateLicenseInput,
   type LicInfoRecord,
+  type LicenseLifecycleState,
   type ParsedLicenseKey,
   type RenewalInfo,
   type ValidateExistingLicenseInput,
@@ -178,7 +184,14 @@ export async function validateLicense(
 ): Promise<ValidationResult> {
   const parsedData = parseLicenseKey(licenseKey)
   if (!parsedData) {
-    return invalidResult("Formato inválido. La clave debe tener 5 partes separadas por @")
+    if (parseLegacyLicenseCode(licenseKey)) {
+      return invalidResult(
+        "Código manual BITSELL detectado (hash@días). No contiene la fecha de activación ni el propietario: valídelo en «Validar existente» junto con los datos de lic_info."
+      )
+    }
+    return invalidResult(
+      "Formato inválido. La clave debe tener 5 partes separadas por @: hash@id@fecha@días@propietario"
+    )
   }
 
   const { hashString, licenseId, activationDate, validityDays, ownerName } = parsedData
@@ -196,8 +209,19 @@ export async function validateLicense(
     return invalidResult("Faltan el ID de licencia o el nombre del propietario", parsedData)
   }
 
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(licenseId)) {
+    return invalidResult("ID de licencia inválido: use letras, números, guion o guion bajo", parsedData)
+  }
+
   if (!BCRYPT_HASH_PATTERN.test(hashString)) {
     return invalidResult("Formato de hash inválido", parsedData)
+  }
+
+  if (!isBcryptCostAllowed(hashString)) {
+    return invalidResult(
+      `El hash usa un costo bcrypt no permitido (se aceptan entre ${MIN_BCRYPT_COST} y ${MAX_BCRYPT_COST})`,
+      parsedData
+    )
   }
 
   const validationString = generateValidationString(activationDate, validityDays, ownerName)
@@ -227,12 +251,25 @@ export async function validateLicense(
   const daysUntilActivation = daysBetween(today, startDate)
   const isPending = daysUntilActivation > 0
   const isExpired = daysRemaining < 0
+  const state: LicenseLifecycleState = isPending
+    ? "not_started"
+    : isExpired
+      ? "expired"
+      : daysRemaining === 0
+        ? "expires_today"
+        : daysRemaining <= EXPIRING_SOON_DAYS
+          ? "expiring"
+          : "valid"
 
   let message = `Licencia válida. ${daysRemaining} días restantes`
   if (isPending) {
     message = `Licencia válida. Se activará el ${activationDate} (en ${daysUntilActivation} días)`
   } else if (isExpired) {
     message = `Licencia válida pero EXPIRADA hace ${Math.abs(daysRemaining)} días`
+  } else if (state === "expires_today") {
+    message = "Licencia válida. Vence hoy"
+  } else if (state === "expiring") {
+    message = `Licencia válida por vencer. ${daysRemaining} días restantes`
   }
 
   return {
@@ -243,13 +280,15 @@ export async function validateLicense(
     daysRemaining,
     isExpired,
     isPending,
+    state,
   }
 }
 
 /**
  * Valida una licencia existente o inválida a partir de los datos de su fila lic_info
  * (hash, license_id, fecha de activación, días de validez y propietario).
- * La firma bcrypt cubre fecha-días-propietario; el ID viaja en la clave sin firmarse.
+ * Acepta hashes de UPLINK ($2b$) y de BITSELL/PHP ($2y$), cuya firma es la misma
+ * fecha-días-propietario; el ID viaja en la clave sin firmarse.
  */
 export async function validateExistingLicense(
   input: ValidateExistingLicenseInput,

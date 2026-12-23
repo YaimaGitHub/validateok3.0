@@ -23,16 +23,39 @@ export function LicenseFormatCard() {
         </p>
 
         <p className="text-muted-foreground">
-          Para validar una licencia existente o marcada como inválida use la pestaña{" "}
-          <span className="font-medium text-foreground">Validar existente</span>: se reconstruye la clave con el hash
-          y los datos de la fila <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>{" "}
-          (ID, propietario, fecha de activación y días de validez).
+          La firma es la misma que usaba BITSELL: bcrypt sobre{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">
+            {"{fecha}-{días}-{propietario}"}
+          </code>
+          . UPLINK emite hashes <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>; al
+          validar se aceptan <code className="rounded bg-background px-1 font-mono text-foreground">$2b$</code>,{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code> (PHP password_hash) y{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">$2a$</code>, con un costo entre 10 y
+          14.
+        </p>
+
+        <p className="text-muted-foreground">
+          Los códigos manuales de BITSELL (<code className="rounded bg-background px-1 font-mono text-foreground">
+            {"{hash}@{días}"}
+          </code>
+          ) firman el <code className="rounded bg-background px-1 font-mono text-foreground">init</code>, los días y el
+          propietario de <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>; en sus
+          renovaciones el <code className="rounded bg-background px-1 font-mono text-foreground">init</code> no cambia
+          y <code className="rounded bg-background px-1 font-mono text-foreground">qty</code> pasa a ser el total de
+          días desde esa fecha. Valídalos en{" "}
+          <span className="font-medium text-foreground">Validar existente</span> junto con la fecha de activación y el
+          propietario (el ID se muestra pero no entra en la firma). Ese formulario también rellena los campos al pegar
+          una clave UPLINK completa, un SQL <code className="rounded bg-background px-1 font-mono text-foreground">INSERT</code>/
+          <code className="rounded bg-background px-1 font-mono text-foreground">UPDATE</code> de{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code> o un código{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code>.
         </p>
 
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>El nombre del propietario no puede contener el carácter @.</li>
           <li>El ID de licencia solo admite letras, números, guion y guion bajo.</li>
           <li>La fecha de activación debe existir realmente y usar el formato YYYY-MM-DD.</li>
+          <li>Las claves pegadas con saltos de línea o espacios alrededor de @ se limpian antes de validar.</li>
         </ul>
       </CardContent>
     </Card>

@@ -10,8 +10,11 @@ import { LicenseField } from "@/components/license/license-field"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
 import {
   MAX_VALIDITY_DAYS,
+  parseLegacyLicenseCode,
+  parseLicInfoSql,
   parseLicenseKey,
   validateExistingLicenseInputSchema,
+  type ParsedLicenseKey,
   type ValidationResult,
 } from "@/lib/license-types"
 
@@ -39,28 +42,52 @@ export function ValidateExistingLicenseForm() {
   const [fieldErrors, setFieldErrors] = useState<ExistingLicenseErrors>({})
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null)
   const [isValidating, setIsValidating] = useState(false)
-  const [isFullKeyDetected, setIsFullKeyDetected] = useState(false)
+  const [detectedSource, setDetectedSource] = useState<"key" | "sql" | "legacy" | null>(null)
 
   const updateField = (field: ExistingLicenseField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
   }
 
+  const applyParsedKey = (parsed: ParsedLicenseKey, source: "key" | "sql") => {
+    setValues({
+      hashString: parsed.hashString,
+      licenseId: parsed.licenseId,
+      ownerName: parsed.ownerName,
+      activationDate: parsed.activationDate,
+      validityDays: String(parsed.validityDays),
+    })
+    setFieldErrors({})
+    setDetectedSource(source)
+  }
+
   const handleHashChange = (text: string) => {
-    const parsedKey = text.trim().includes("@") ? parseLicenseKey(text) : null
-    if (parsedKey) {
-      setValues({
-        hashString: parsedKey.hashString,
-        licenseId: parsedKey.licenseId,
-        ownerName: parsedKey.ownerName,
-        activationDate: parsedKey.activationDate,
-        validityDays: String(parsedKey.validityDays),
-      })
-      setFieldErrors({})
-      setIsFullKeyDetected(true)
+    const trimmed = text.trim()
+
+    const sqlRow = /(?:insert\s+(?:ignore\s+)?into|update\s+)/i.test(trimmed) ? parseLicInfoSql(trimmed) : null
+    if (sqlRow) {
+      applyParsedKey(sqlRow, "sql")
       return
     }
 
-    setIsFullKeyDetected(false)
+    const parsedKey = trimmed.includes("@") ? parseLicenseKey(trimmed) : null
+    if (parsedKey) {
+      applyParsedKey(parsedKey, "key")
+      return
+    }
+
+    const legacyCode = parseLegacyLicenseCode(trimmed)
+    if (legacyCode) {
+      setValues((current) => ({
+        ...current,
+        hashString: legacyCode.hashString,
+        validityDays: String(legacyCode.validityDays),
+      }))
+      setFieldErrors({})
+      setDetectedSource("legacy")
+      return
+    }
+
+    setDetectedSource(null)
     updateField("hashString", text)
   }
 
@@ -105,7 +132,7 @@ export function ValidateExistingLicenseForm() {
     setValues(EMPTY_VALUES)
     setFieldErrors({})
     setValidationResult(null)
-    setIsFullKeyDetected(false)
+    setDetectedSource(null)
   }
 
   return (
@@ -118,8 +145,10 @@ export function ValidateExistingLicenseForm() {
           </CardTitle>
           <CardDescription>
             Compruebe una licencia generada o existente que figura como inválida usando los datos de su fila{" "}
-            <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>: hash, ID,
-            propietario, fecha de activación y días de validez.
+            <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>. Puede pegar el
+            hash, una clave UPLINK completa, un código manual BITSELL (
+            <code className="rounded bg-background px-1 font-mono text-foreground">hash@días</code>) o la sentencia
+            SQL de la fila para completar los campos.
           </CardDescription>
         </CardHeader>
 
@@ -127,15 +156,15 @@ export function ValidateExistingLicenseForm() {
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
             <LicenseField
               id="existingHash"
-              label="Hash bcrypt o clave completa"
+              label="Hash, clave completa, código BITSELL o SQL de lic_info"
               icon={KeyRound}
-              hint="Pegue el hash de lic_info.string (como $2y$10$...) o la clave completa de 5 partes para rellenar los campos."
+              hint="Pegue lic_info.string ($2y$10$... o $2b$10$...), la clave UPLINK de 5 partes, el código manual hash@días o el INSERT/UPDATE de lic_info."
               error={fieldErrors.hashString}
             >
               <Textarea
                 id="existingHash"
                 rows={2}
-                placeholder="$2y$10$..."
+                placeholder="$2y$10$... (o pegue una clave, un código hash@días o el SQL de lic_info)"
                 value={values.hashString}
                 onChange={(event) => handleHashChange(event.target.value)}
                 spellCheck={false}
@@ -146,13 +175,32 @@ export function ValidateExistingLicenseForm() {
               />
             </LicenseField>
 
-            {isFullKeyDetected && (
+            {detectedSource === "key" && (
               <p
                 role="status"
                 className="rounded-md border border-success/40 bg-success/10 p-3 text-sm text-foreground"
               >
                 Clave completa detectada: se separó el hash y se completaron los datos. Puede corregir cualquier
                 campo antes de validar.
+              </p>
+            )}
+
+            {detectedSource === "sql" && (
+              <p
+                role="status"
+                className="rounded-md border border-success/40 bg-success/10 p-3 text-sm text-foreground"
+              >
+                SQL de lic_info detectado: se completaron los cinco campos. Revise los datos antes de validar.
+              </p>
+            )}
+
+            {detectedSource === "legacy" && (
+              <p
+                role="status"
+                className="rounded-md border border-warning/60 bg-warning/10 p-3 text-sm text-foreground"
+              >
+                Código manual BITSELL detectado (hash@días): se completaron el hash y los días. Añada la fecha de
+                activación, el propietario y el ID con los datos de lic_info; la firma cubre fecha-días-propietario.
               </p>
             )}
 
