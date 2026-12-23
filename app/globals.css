@@ -748,9 +748,45 @@ code {
   animation: manifesto-beam 2.6s linear infinite;
 }
 
+.manifesto-dismiss {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, transparent);
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--background) 70%, transparent);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.manifesto-dismiss:hover,
+.manifesto-dismiss:focus-visible {
+  color: var(--foreground);
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
+.manifesto-dismiss:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 .manifesto-meta {
   position: relative;
   z-index: 1;
+  padding-right: 2.25rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;
