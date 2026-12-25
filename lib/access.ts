@@ -5,10 +5,28 @@ export const ACCESS_COOKIE_NAME = "uplink_access"
 export const ACCESS_SESSION_MAX_AGE_SECONDS = 60 * 60 * 12
 
 const SESSION_PURPOSE = "uplink-access-session-v1"
+const ACCESS_PASSWORD_KEY = "UPLINK_ACCESS_PASSWORD"
+const NUMBERED_ACCESS_PASSWORD_KEY = /^UPLINK_ACCESS_PASSWORD_(\d+)$/
 
 function readAccessPassword(): string | null {
-  const password = process.env.UPLINK_ACCESS_PASSWORD
-  return password ? password : null
+  let latest: { suffix: number; value: string } | null = null
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (!value) continue
+
+    let suffix = -1
+    if (key === ACCESS_PASSWORD_KEY) {
+      suffix = 0
+    } else {
+      const match = NUMBERED_ACCESS_PASSWORD_KEY.exec(key)
+      if (match) suffix = Number(match[1])
+    }
+
+    if (suffix < 0) continue
+    if (!latest || suffix > latest.suffix) latest = { suffix, value }
+  }
+
+  return latest?.value ?? null
 }
 
 function fingerprint(value: string): Buffer {

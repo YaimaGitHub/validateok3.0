@@ -33,7 +33,7 @@ export function AccessGate() {
           Zona restringida // Auth requerida
         </p>
         <div className="mb-6 flex flex-col items-center gap-4 text-center">
-          <BrandMark />
+          <BrandMark className="h-20 w-20 rounded-2xl" />
           <div className="space-y-1">
             <h1 id="access-title" className="text-xl font-bold tracking-tight text-foreground">
               <span className="glitch" data-text="UPLINK_LICENSES">

@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
+import { triggerValidationBreach } from "@/lib/hacker-fx"
 import type { ValidationResult } from "@/lib/license-types"
 
 export function ValidateLicenseForm() {
@@ -33,12 +35,16 @@ export function ValidateLicenseForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ licenseKey: trimmedKey }),
       })
-      setValidationResult((await response.json()) as ValidationResult)
+      const result = (await response.json()) as ValidationResult
+      setValidationResult(result)
+      triggerValidationBreach(result)
     } catch {
-      setValidationResult({
+      const failure: ValidationResult = {
         isValid: false,
         message: "No se pudo conectar con el servidor de licencias",
-      })
+      }
+      setValidationResult(failure)
+      triggerValidationBreach(failure)
     } finally {
       setIsValidating(false)
     }
@@ -53,6 +59,7 @@ export function ValidateLicenseForm() {
   return (
     <div className="space-y-6">
       <Card className="surface-elevated">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -85,7 +92,8 @@ export function ValidateLicenseForm() {
                 </p>
               ) : (
                 <p id="licenseKey-hint" className="text-xs text-muted-foreground">
-                  Formato: hash@id_licencia@fecha@dias@propietario
+                  Formato: hash@id_licencia@fecha@dias@propietario. Los códigos manuales BITSELL (hash@días) se
+                  validan en «Validar existente» junto con los datos de lic_info.
                 </p>
               )}
             </div>
