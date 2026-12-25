@@ -75,6 +75,18 @@ export function LicenseFormatCard() {
         </p>
 
         <p className="text-muted-foreground">
+          Los días que se introducen en <span className="font-medium text-foreground">Generar licencia VIP</span> son
+          siempre los días de validez reales de la licencia, contados desde su fecha de activación; la fecha de
+          vencimiento se calcula con ellos y, si se edita, los días se ajustan para que ambos coincidan. La clave de 5
+          partes y el SQL llevan exactamente esos días (qty). En el código directo, como BITSELL conserva el init
+          instalado y solo guarda qty, el hash firma los días de validez más los días ya transcurridos desde ese init
+          instalado: el vencimiento sigue siendo el mismo y BITSELL muestra los mismos días restantes. Los tramos de 1
+          a 5 años se cuentan como años calendario (pueden ser 365 o 366 días según caiga el año bisiesto). Los días
+          restantes se calculan con la fecha local del equipo que genera para que coincidan con los de BITSELL aunque
+          el servidor esté en otro huso horario.
+        </p>
+
+        <p className="text-muted-foreground">
           Hay dos caminos y{" "}
           <span className="font-medium text-foreground">no se deben mezclar</span>: el{" "}
           <span className="font-medium text-foreground">código directo</span> sirve solo si NO se ejecuta el SQL y

@@ -94,6 +94,12 @@ export function GeneratedLicenseResult({
     },
   ]
   const { renewal, verification, bitsellUpdateCode, bitsellUpdateCodeAfterSql, directUpdateIssue } = license
+  const effectiveDaysText = license.validityDays.toLocaleString("es-ES")
+  const totalDirectDays = bitsellUpdateCode?.validityDays ?? license.validityDays
+  // El código directo conserva el init instalado: firma los días de validez más los ya transcurridos desde ese init.
+  const elapsedDaysInDirectCode =
+    bitsellUpdateCode && !isInfinite ? bitsellUpdateCode.validityDays - license.validityDays : 0
+  const directExpirationText = bitsellUpdateCode?.expirationDate ?? license.expirationDate
   const afterSqlMatchesDirect = Boolean(
     bitsellUpdateCode &&
       bitsellUpdateCodeAfterSql &&
@@ -170,7 +176,10 @@ export function GeneratedLicenseResult({
                 <p className="text-xs text-muted-foreground">
                   Aplica exactamente los datos introducidos (ID {license.licenseId}, fecha {license.activationDate},
                   propietario {license.ownerName}
-                  {isInfinite ? ", tiempo infinito" : `, ${license.validityDays.toLocaleString("es-ES")} días`}).
+                  {isInfinite
+                    ? ", tiempo infinito"
+                    : `, ${effectiveDaysText} días y vencimiento ${license.expirationDate}`}
+                  ).
                 </p>
               </div>
               <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
@@ -212,7 +221,9 @@ export function GeneratedLicenseResult({
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   Sirve solo si NO aplica el SQL. BITSELL conserva la fecha de activación, el propietario y el ID
-                  instalados y solo actualiza días y firma; el vencimiento coincide con el de la licencia nueva.
+                  instalados y solo actualiza días y firma; la licencia mantiene los mismos{" "}
+                  {isInfinite ? "días de tiempo infinito" : `${effectiveDaysText} días de validez y el mismo vencimiento (${directExpirationText})`}
+                  .
                 </p>
               </div>
 
@@ -222,15 +233,29 @@ export function GeneratedLicenseResult({
                 code={bitsellUpdateCode}
               >
                 <p>
+                  <span className="font-medium text-foreground">
+                    {isInfinite
+                      ? "La licencia conserva el tiempo infinito."
+                      : `La licencia vale ${effectiveDaysText} días y vence el ${directExpirationText}.`}
+                  </span>{" "}
                   Péguelo en «Actualizar licencia» de BITSELL. Comprueba{" "}
                   <span className="font-mono text-foreground">
                     password_verify(init + &apos;-&apos; + días + &apos;-&apos; + owner)
                   </span>{" "}
                   contra la lic_info instalada: firma el init{" "}
-                  <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span>,{" "}
-                  {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha y el
-                  propietario <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> (vence
-                  el {bitsellUpdateCode.expirationDate}).
+                  <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span> y el
+                  propietario <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> con{" "}
+                  {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde ese init.
+                  {elapsedDaysInDirectCode > 0 && (
+                    <>
+                      {" "}
+                      Esos {totalDirectDays.toLocaleString("es-ES")} días son los {effectiveDaysText} días de validez más{" "}
+                      {elapsedDaysInDirectCode.toLocaleString("es-ES")} días ya transcurridos desde el init instalado (
+                      {bitsellUpdateCode.activationDate}
+                      ); BITSELL los cuenta desde esa fecha, así que el vencimiento queda igual que en la licencia
+                      nueva.
+                    </>
+                  )}
                 </p>
                 <p className="flex items-start gap-1.5 rounded border border-destructive/40 bg-destructive/10 p-2 text-foreground">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
@@ -256,14 +281,27 @@ export function GeneratedLicenseResult({
             code={bitsellUpdateCode}
           >
             <p>
+              <span className="font-medium text-foreground">
+                {isInfinite
+                  ? "La licencia conserva el tiempo infinito."
+                  : `La licencia vale ${effectiveDaysText} días y vence el ${directExpirationText}.`}
+              </span>{" "}
               Péguelo en la opción <span className="font-medium text-foreground">Actualizar licencia</span> del sistema
               BITSELL. BITSELL comprueba{" "}
               <span className="font-mono text-foreground">password_verify(init + &apos;-&apos; + días + &apos;-&apos; + owner)</span>{" "}
               contra su lic_info instalada: este código firma el init{" "}
-              <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span>,{" "}
-              {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha y el propietario{" "}
-              <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> (vence el{" "}
-              {bitsellUpdateCode.expirationDate}), así que la actualización se aplica sin error.
+              <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span> y el propietario{" "}
+              <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> con{" "}
+              {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha, así que la
+              actualización se aplica sin error.
+              {elapsedDaysInDirectCode > 0 && (
+                <>
+                  {" "}
+                  Esos {totalDirectDays.toLocaleString("es-ES")} días son los {effectiveDaysText} días de validez más{" "}
+                  {elapsedDaysInDirectCode.toLocaleString("es-ES")} días ya transcurridos desde el init instalado (
+                  {bitsellUpdateCode.activationDate}).
+                </>
+              )}
               {afterSqlMatchesDirect &&
                 " Sirve igualmente después de aplicar el SQL, porque la licencia instalada ya tiene la misma fecha de activación y el mismo propietario que la nueva."}
             </p>
@@ -338,6 +376,10 @@ export function GeneratedLicenseResult({
           <p>
             <span className="font-semibold">Verificada.</span> {verification.message}
             {verification.isPending && " (todavía no activa)."}
+            {!isInfinite &&
+              !verification.isPending &&
+              verification.daysRemaining !== license.validityDays &&
+              ` Los ${effectiveDaysText} días de validez se cuentan desde la fecha de activación (${license.activationDate}); contados desde hoy quedan ${verification.daysRemaining.toLocaleString("es-ES")}.`}
           </p>
         </div>
 

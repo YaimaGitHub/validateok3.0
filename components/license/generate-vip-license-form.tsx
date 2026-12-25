@@ -20,17 +20,21 @@ import { CurrentLicenseFields } from "@/components/license/current-license-field
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
+import { Label } from "@/components/ui/label"
 import { useLocalNow } from "@/hooks/use-local-now"
 import {
   MAX_LICENSE_VALIDITY_DAYS,
   VIP_INFINITE_DAYS,
   VIP_VALIDITY_PRESETS,
+  addDaysToIsoDate,
   calculateExpirationDate,
+  calculateValidityDays,
   daysBetween,
   formatIsoDate,
   generateLicenseId,
   generateVipLicenseInputSchema,
   parseLocalDate,
+  resolveVipPresetDays,
   type GeneratedLicense,
 } from "@/lib/license-types"
 
@@ -64,6 +68,7 @@ function createInitialValues(): VipFormValues {
 export function GenerateVipLicenseForm() {
   const [values, setValues] = useState<VipFormValues>(createInitialValues)
   const [fieldErrors, setFieldErrors] = useState<VipFieldErrors>({})
+  const [expirationError, setExpirationError] = useState<string | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [generatedLicense, setGeneratedLicense] = useState<GeneratedLicense | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
@@ -78,10 +83,11 @@ export function GenerateVipLicenseForm() {
   const validityNumber = Number(values.validityDays)
   const isInfinite = validityNumber >= VIP_INFINITE_DAYS
   const expirationDate =
-    !isInfinite && Number.isInteger(validityNumber)
+    !isInfinite && Number.isInteger(validityNumber) && validityNumber >= 1
       ? calculateExpirationDate(values.activationDate, validityNumber)
       : null
 
+  const activationStart = parseLocalDate(values.activationDate)
   const installedStart = parseLocalDate(values.currentActivationDate)
   const targetExpiration = expirationDate ? parseLocalDate(expirationDate) : null
   const todayStart = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : null
@@ -90,6 +96,9 @@ export function GenerateVipLicenseForm() {
     : installedStart && targetExpiration
       ? daysBetween(installedStart, targetExpiration)
       : null
+  // Días ya transcurridos del init instalado que el código directo suma a los días de validez.
+  const directElapsedPreview =
+    installedStart && activationStart && !isInfinite ? daysBetween(installedStart, activationStart) : null
   // Después de aplicar el código directo, BITSELL calcula los días restantes desde el init instalado.
   const directRemainingAfter = todayStart && targetExpiration ? daysBetween(todayStart, targetExpiration) : null
   const installedDiffers = Boolean(
@@ -101,6 +110,46 @@ export function GenerateVipLicenseForm() {
 
   const updateField = (field: VipFormField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
+  }
+
+  const handleActivationDateChange = (value: string) => {
+    setExpirationError(null)
+    setFieldErrors((current) => ({ ...current, activationDate: undefined, validityDays: undefined }))
+    updateField("activationDate", value)
+  }
+
+  const handleValidityDaysChange = (value: string) => {
+    setExpirationError(null)
+    setFieldErrors((current) => ({ ...current, validityDays: undefined }))
+    updateField("validityDays", value)
+  }
+
+  const handleExpirationDateChange = (value: string) => {
+    setFieldErrors((current) => ({ ...current, validityDays: undefined }))
+    if (!value) {
+      setExpirationError(null)
+      updateField("validityDays", "")
+      return
+    }
+
+    const days = calculateValidityDays(values.activationDate, value)
+    if (days === null) {
+      setExpirationError("Indique primero la fecha de activación.")
+      return
+    }
+    if (days < 1) {
+      setExpirationError("La fecha de vencimiento debe ser posterior a la fecha de activación.")
+      return
+    }
+    if (days > MAX_LICENSE_VALIDITY_DAYS) {
+      setExpirationError(
+        `La fecha de vencimiento no puede superar ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")} días desde la activación.`
+      )
+      return
+    }
+
+    setExpirationError(null)
+    updateField("validityDays", String(days))
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -143,7 +192,10 @@ export function GenerateVipLicenseForm() {
           "Content-Type": "application/json",
           "x-license-admin-secret": adminSecret,
         },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          clientDate: today ? formatIsoDate(today) : undefined,
+        }),
       })
       const data = await response.json()
 
@@ -244,7 +296,7 @@ export function GenerateVipLicenseForm() {
                   id="vipActivationDate"
                   type="date"
                   value={values.activationDate}
-                  onChange={(event) => updateField("activationDate", event.target.value)}
+                  onChange={(event) => handleActivationDateChange(event.target.value)}
                   aria-invalid={Boolean(fieldErrors.activationDate)}
                   aria-describedby={
                     fieldErrors.activationDate ? "vipActivationDate-error" : "vipActivationDate-hint"
@@ -258,8 +310,8 @@ export function GenerateVipLicenseForm() {
                 icon={isInfinite ? InfinityIcon : Clock}
                 hint={
                   isInfinite
-                    ? `Tiempo infinito activado: ${VIP_INFINITE_DAYS.toLocaleString("es-ES")} días, el valor que UPLINK usa para una licencia sin vencimiento.`
-                    : `Elija un tramo VIP o escriba los días (1 a ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")}).`
+                    ? `Tiempo infinito activado: ${VIP_INFINITE_DAYS.toLocaleString("es-ES")} días, el valor que UPLINK usa para una licencia sin vencimiento. Escriba otro número o elija un tramo para quitarlo.`
+                    : `La licencia vale exactamente estos días desde la fecha de activación (1 a ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")}).`
                 }
                 error={fieldErrors.validityDays}
               >
@@ -272,31 +324,69 @@ export function GenerateVipLicenseForm() {
                   placeholder="365"
                   className={isInfinite ? "font-hacker tracking-[0.2em] text-primary" : undefined}
                   value={values.validityDays}
-                  disabled={isInfinite}
-                  onChange={(event) => updateField("validityDays", event.target.value)}
+                  onChange={(event) => handleValidityDaysChange(event.target.value)}
                   aria-invalid={Boolean(fieldErrors.validityDays)}
                   aria-describedby={fieldErrors.validityDays ? "vipValidityDays-error" : "vipValidityDays-hint"}
                 />
                 <div className="flex flex-wrap gap-2 pt-2" role="group" aria-label="Tramos de validez VIP">
                   {VIP_VALIDITY_PRESETS.map((preset) => {
                     const presetIsInfinite = preset.days >= VIP_INFINITE_DAYS
-                    const isActive = validityNumber === preset.days
+                    const presetDays = presetIsInfinite
+                      ? VIP_INFINITE_DAYS
+                      : resolveVipPresetDays(preset, values.activationDate)
+                    const isActive = validityNumber === presetDays
                     return (
                       <Button
-                        key={preset.days}
+                        key={preset.label}
                         type="button"
                         size="sm"
                         variant="outline"
                         className={presetIsInfinite ? "hacker-chip hacker-chip-infinite" : "hacker-chip"}
                         data-active={isActive}
                         aria-pressed={isActive}
-                        onClick={() => updateField("validityDays", String(preset.days))}
+                        onClick={() => {
+                          setExpirationError(null)
+                          setFieldErrors((current) => ({ ...current, validityDays: undefined }))
+                          updateField("validityDays", String(presetDays))
+                        }}
                       >
                         {presetIsInfinite && <InfinityIcon className="h-3.5 w-3.5" aria-hidden="true" />}
                         {preset.label}
                       </Button>
                     )
                   })}
+                </div>
+                <div className="space-y-1.5 pt-2">
+                  <Label htmlFor="vipExpirationDate" className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    Fecha de vencimiento (válida hasta)
+                  </Label>
+                  <Input
+                    id="vipExpirationDate"
+                    type="date"
+                    min={
+                      values.activationDate ? (addDaysToIsoDate(values.activationDate, 1) ?? undefined) : undefined
+                    }
+                    value={isInfinite ? "" : expirationDate ?? ""}
+                    disabled={isInfinite}
+                    onChange={(event) => handleExpirationDateChange(event.target.value)}
+                    aria-invalid={Boolean(expirationError)}
+                    aria-describedby={expirationError ? "vipExpirationDate-error" : "vipExpirationDate-hint"}
+                  />
+                  {isInfinite ? (
+                    <p id="vipExpirationDate-hint" className="text-xs text-muted-foreground">
+                      Tiempo infinito: la licencia no vence.
+                    </p>
+                  ) : expirationError ? (
+                    <p id="vipExpirationDate-error" className="text-xs text-destructive">
+                      {expirationError}
+                    </p>
+                  ) : (
+                    <p id="vipExpirationDate-hint" className="text-xs text-muted-foreground">
+                      Se calcula con los días de validez y la fecha de activación. Si la cambia, los días se ajustan
+                      para que coincidan.
+                    </p>
+                  )}
                 </div>
               </LicenseField>
             </div>
@@ -426,11 +516,25 @@ export function GenerateVipLicenseForm() {
                   </dd>
                 </div>
                 <div>
-                  <dt>Días del código directo (qty)</dt>
+                  <dt>Días del código directo (qty total)</dt>
                   <dd className={directDaysPreview && directDaysPreview > 0 ? "font-mono text-primary" : "font-mono"}>
                     {directDaysPreview && directDaysPreview > 0
-                      ? `${directDaysPreview.toLocaleString("es-ES")} días desde el init instalado`
+                      ? directElapsedPreview !== null &&
+                        directElapsedPreview > 0 &&
+                        directDaysPreview !== validityNumber
+                        ? `${directDaysPreview.toLocaleString("es-ES")} días = ${validityNumber.toLocaleString("es-ES")} de validez + ${directElapsedPreview.toLocaleString("es-ES")} ya transcurridos desde ${values.currentActivationDate}`
+                        : `${directDaysPreview.toLocaleString("es-ES")} días (coincide con los días de validez)`
                       : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Días restantes al aplicarla</dt>
+                  <dd className={directRemainingAfter && directRemainingAfter > 0 ? "font-mono text-primary" : "font-mono"}>
+                    {isInfinite
+                      ? "Sin vencimiento (∞)"
+                      : Number.isInteger(validityNumber) && validityNumber >= 1 && directRemainingAfter !== null
+                        ? `${directRemainingAfter.toLocaleString("es-ES")} días`
+                        : "—"}
                   </dd>
                 </div>
               </dl>

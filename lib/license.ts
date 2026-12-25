@@ -10,6 +10,7 @@ import {
   MAX_VALIDITY_DAYS,
   VIP_INFINITE_DAYS,
   MIN_BCRYPT_COST,
+  addDaysToIsoDate,
   daysBetween,
   exceedsBcryptLimit,
   formatIsoDate,
@@ -53,6 +54,19 @@ const toNodeHash = (hash: string) => hash.replace(/^\$2y\$/, () => "$2b$")
 const toPhpBcryptHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$")
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
+
+/**
+ * Fecha con la que se calculan los días restantes al generar. Si el navegador envía su fecha local
+ * y solo difiere como máximo un día de la fecha del servidor (husos horarios), se usa esa fecha al
+ * mediodía local para que los días restantes coincidan con los que verá BITSELL en el negocio.
+ */
+export function resolveGenerationNow(clientDate?: string, now: Date = new Date()): Date {
+  const localDate = clientDate ? parseLocalDate(clientDate) : null
+  if (!localDate) return now
+  const serverToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (Math.abs(daysBetween(serverToday, localDate)) > 1) return now
+  return new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate(), 12)
+}
 
 /**
  * Sentencias listas para ejecutar en bd_pos: sustituyen la fila única de lic_info y la de lic_code.
@@ -201,13 +215,16 @@ export async function generateLicense(
         ? { ...bitsellUpdateCodeAfterSql, requiresSql: false }
         : undefined
     } else if (isInfinite) {
-      bitsellUpdateCode = await signUpdateCode({
-        activationDate: currentLicense.activationDate,
-        validityDays: VIP_INFINITE_DAYS,
-        ownerName: currentLicense.ownerName,
-        expirationDate: addDaysIso(currentLicense.activationDate, VIP_INFINITE_DAYS),
-        requiresSql: false,
-      })
+      const infiniteExpiration = addDaysToIsoDate(currentLicense.activationDate, VIP_INFINITE_DAYS)
+      bitsellUpdateCode = infiniteExpiration
+        ? await signUpdateCode({
+            activationDate: currentLicense.activationDate,
+            validityDays: VIP_INFINITE_DAYS,
+            ownerName: currentLicense.ownerName,
+            expirationDate: infiniteExpiration,
+            requiresSql: false,
+          })
+        : undefined
       if (!bitsellUpdateCode) {
         directUpdateIssue = "No se pudo firmar el código directo con los datos instalados."
       }
@@ -285,12 +302,6 @@ export async function generateVipLicense(
     isInfinite,
     sqlStatement: `-- Licencia ${kindLabel}: ${license.licenseId} · ${license.ownerName}. Sustituye la licencia existente en lic_info y lic_code.\n${license.sqlStatement}`,
   }
-}
-
-function addDaysIso(isoDate: string, days: number): string {
-  const start = parseLocalDate(isoDate)
-  if (!start) return isoDate
-  return formatIsoDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + days))
 }
 
 /**

@@ -10,15 +10,23 @@ export const VIP_INFINITE_DAYS = 360000
 /** Tope que aceptan el validador y las licencias VIP; las estándar siguen limitadas a MAX_VALIDITY_DAYS. */
 export const MAX_LICENSE_VALIDITY_DAYS = VIP_INFINITE_DAYS
 
-export const VIP_VALIDITY_PRESETS = [
+export interface VipValidityPreset {
+  label: string
+  /** Días del tramo cuando no es un año calendario o no hay una fecha de activación válida. */
+  days: number
+  /** Años calendario: el tramo vence el mismo día del año indicado (365 o 366 días según el año). */
+  years?: number
+}
+
+export const VIP_VALIDITY_PRESETS: VipValidityPreset[] = [
   { label: "30 días", days: 30 },
-  { label: "1 año", days: 365 },
-  { label: "2 años", days: 730 },
-  { label: "3 años", days: 1095 },
-  { label: "4 años", days: 1460 },
-  { label: "5 años", days: 1825 },
+  { label: "1 año", days: 365, years: 1 },
+  { label: "2 años", days: 730, years: 2 },
+  { label: "3 años", days: 1095, years: 3 },
+  { label: "4 años", days: 1460, years: 4 },
+  { label: "5 años", days: 1825, years: 5 },
   { label: "Tiempo infinito", days: VIP_INFINITE_DAYS },
-] as const
+]
 
 export type LicenseKind = "standard" | "vip"
 
@@ -186,6 +194,44 @@ export function calculateExpirationDate(activationDate: string, validityDays: nu
 
 export function daysBetween(from: Date, to: Date): number {
   return Math.round((to.getTime() - from.getTime()) / DAY_IN_MS)
+}
+
+export function addDaysToIsoDate(isoDate: string, days: number): string | null {
+  const startDate = parseLocalDate(isoDate)
+  if (!startDate || !Number.isInteger(days)) return null
+  return formatIsoDate(
+    new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + days)
+  )
+}
+
+/** Suma años calendario conservando mes y día; el 29 de febrero pasa al 28 en años no bisiestos. */
+export function addCalendarYearsToIsoDate(isoDate: string, years: number): string | null {
+  const startDate = parseLocalDate(isoDate)
+  if (!startDate || !Number.isInteger(years)) return null
+  const year = startDate.getFullYear() + years
+  const month = startDate.getMonth()
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate()
+  return formatIsoDate(new Date(year, month, Math.min(startDate.getDate(), lastDayOfMonth)))
+}
+
+/** Días exactos transcurridos entre la fecha de activación y la fecha de vencimiento. */
+export function calculateValidityDays(activationDate: string, expirationDate: string): number | null {
+  const startDate = parseLocalDate(activationDate)
+  const endDate = parseLocalDate(expirationDate)
+  if (!startDate || !endDate) return null
+  return daysBetween(startDate, endDate)
+}
+
+/** Días de un tramo VIP para la fecha de activación dada: los años se cuentan como años calendario. */
+export function resolveVipPresetDays(preset: VipValidityPreset, activationDate: string): number {
+  if (preset.years) {
+    const anniversary = addCalendarYearsToIsoDate(activationDate, preset.years)
+    if (anniversary) {
+      const days = calculateValidityDays(activationDate, anniversary)
+      if (days !== null && days >= 1) return days
+    }
+  }
+  return preset.days
 }
 
 /**
@@ -464,6 +510,16 @@ const activationDateSchema = z
   .string()
   .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)")
 
+/**
+ * Fecha local del navegador que genera la licencia. El servidor puede estar en otro huso horario y,
+ * si ya pasó la medianoche UTC, contaría un día restante menos que BITSELL en el equipo del negocio.
+ * Solo se acepta si coincide con la fecha del servidor o difiere en un día.
+ */
+const clientDateSchema = z
+  .string()
+  .refine((value) => parseLocalDate(value) !== null, "Fecha local inválida (use YYYY-MM-DD)")
+  .optional()
+
 const renewalSchema = z.object({
   previousLicenseKey: z
     .string()
@@ -515,6 +571,7 @@ export const generateLicenseInputSchema = z.object({
   activationDate: activationDateSchema,
   renewal: renewalSchema.optional(),
   currentLicense: currentLicenseSchema.optional(),
+  clientDate: clientDateSchema,
 }).superRefine(addBcryptLimitIssue)
 
 export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>
@@ -534,6 +591,7 @@ export const generateVipLicenseInputSchema = z
     validityDays: extendedValidityDaysSchema,
     activationDate: activationDateSchema,
     currentLicense: currentLicenseSchema,
+    clientDate: clientDateSchema,
   })
   .superRefine(addBcryptLimitIssue)
 

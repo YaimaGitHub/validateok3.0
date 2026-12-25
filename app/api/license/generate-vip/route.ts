@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { hasAccessSession } from "@/lib/access"
 import { ADMIN_SECRET_HEADER, isAdminSecretValid } from "@/lib/admin-secret"
-import { LicenseGenerationError, generateVipLicense } from "@/lib/license"
+import { LicenseGenerationError, generateVipLicense, resolveGenerationNow } from "@/lib/license"
 import { generateVipLicenseInputSchema } from "@/lib/license-types"
 
 export async function POST(request: NextRequest) {
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const license = await generateVipLicense(parsed.data)
+    const license = await generateVipLicense(parsed.data, resolveGenerationNow(parsed.data.clientDate))
     return NextResponse.json(license)
   } catch (error) {
     if (error instanceof LicenseGenerationError) {
