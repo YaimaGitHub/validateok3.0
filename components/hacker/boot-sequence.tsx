@@ -11,10 +11,10 @@ const BOOT_STEPS = [
   { tag: "OK", text: "montando consola de licencias v3.0" },
 ]
 
-const LINE_MS = 115
-const BOOT_MS = BOOT_STEPS.length * LINE_MS + 240
-const GRANT_MS = 700
-const LEAVE_MS = 360
+const LINE_MS = 85
+const BOOT_MS = BOOT_STEPS.length * LINE_MS + 200
+const GRANT_MS = 520
+const LEAVE_MS = 280
 
 type Phase = "boot" | "granted" | "leaving"
 

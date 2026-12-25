@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react"
 
 const GLYPHS = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>/{}[];=+$#@%"
-const FONT_SIZE = 16
-const TICK_MS = 56
+const FONT_SIZE = 18
+const TICK_MS = 84
 
 interface Column {
   y: number
@@ -16,7 +16,7 @@ interface Column {
 function createColumn(): Column {
   return {
     y: Math.random() * -40,
-    speed: 0.45 + Math.random() * 1.1,
+    speed: 0.22 + Math.random() * 0.6,
     depth: Math.random(),
     burst: 0,
   }
@@ -78,7 +78,7 @@ export function MatrixRain() {
 
         column.y += column.speed
         if (column.burst > 0) {
-          column.y += 2
+          column.y += 1
           column.burst -= 1
         }
 
@@ -86,24 +86,24 @@ export function MatrixRain() {
 
         // Estela inmediata encima de la cabeza: refuerza la cola que deja el desvanecido.
         if (column.y > 1) {
-          context.fillStyle = `rgba(${base}, ${0.08 + column.depth * 0.14})`
+          context.fillStyle = `rgba(${base}, ${0.04 + column.depth * 0.08})`
           context.fillText(randomGlyph(), x, y - FONT_SIZE)
         }
 
         if (column.burst > 0) {
-          context.fillStyle = `rgba(${hot}, 0.82)`
+          context.fillStyle = `rgba(${hot}, 0.45)`
         } else if (column.depth > 0.86 && Math.random() > 0.5) {
-          context.fillStyle = `rgba(${alt}, 0.78)`
+          context.fillStyle = `rgba(${alt}, 0.5)`
         } else if (Math.random() > 0.12) {
-          context.fillStyle = `rgba(${head}, ${0.42 + column.depth * 0.5})`
+          context.fillStyle = `rgba(${head}, ${0.26 + column.depth * 0.34})`
         } else {
-          context.fillStyle = `rgba(${base}, ${0.3 + column.depth * 0.35})`
+          context.fillStyle = `rgba(${base}, ${0.2 + column.depth * 0.24})`
         }
         context.fillText(randomGlyph(), x, y)
 
-        if (Math.random() > 0.992) column.burst = 4 + Math.floor(Math.random() * 6)
+        if (Math.random() > 0.9975) column.burst = 3 + Math.floor(Math.random() * 4)
 
-        if (y > height && Math.random() > 0.976) {
+        if (y > height && Math.random() > 0.985) {
           columns[i] = createColumn()
           columns[i].y = Math.random() * -18
         }
@@ -124,7 +124,7 @@ export function MatrixRain() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-0 h-full w-full opacity-25 dark:opacity-40"
+      className="pointer-events-none fixed inset-0 -z-0 h-full w-full opacity-10 dark:opacity-[0.18]"
     />
   )
 }

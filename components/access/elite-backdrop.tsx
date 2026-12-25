@@ -18,7 +18,7 @@ interface Packet {
   hostile: boolean
 }
 
-const LINK_DISTANCE = 170
+const LINK_DISTANCE = 150
 const LOG_VERBS = ["bypass", "inject", "decrypt", "handshake", "scan", "exfil", "spoof", "pivot", "brute", "rootkit"]
 const LOG_TARGETS = ["fw-edge-02", "uplink-pos", "bd_pos", "lic_info", "vpn-gw", "auth.svc", "node-7f", "kernel"]
 const LOG_STATES = ["OK", "OK", "OK", "WARN", "DENIED", "ROOT"]
@@ -66,12 +66,12 @@ export function EliteBackdrop() {
       canvas.height = height * ratio
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
 
-      const count = Math.min(70, Math.max(22, Math.round((width * height) / 24000)))
+      const count = Math.min(40, Math.max(14, Math.round((width * height) / 38000)))
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: (Math.random() - 0.5) * 0.14,
         flash: 0,
       }))
       packets = []
@@ -82,8 +82,8 @@ export function EliteBackdrop() {
     const palette = () => {
       const dark = document.documentElement.classList.contains("dark")
       return dark
-        ? { rgb: "0,255,156", alt: "0,229,255", hot: "255,46,77", fade: "rgba(3,10,6,0.9)" }
-        : { rgb: "8,120,70", alt: "0,120,150", hot: "200,20,50", fade: "rgba(240,247,242,0.9)" }
+        ? { rgb: "0,255,156", alt: "0,229,255", hot: "255,46,77", fade: "rgba(3,10,6,0.65)" }
+        : { rgb: "8,120,70", alt: "0,120,150", hot: "200,20,50", fade: "rgba(240,247,242,0.65)" }
     }
 
     const drawRings = (cx: number, cy: number, rgb: string, hot: string) => {
@@ -91,7 +91,7 @@ export function EliteBackdrop() {
       ctx.save()
       ctx.translate(cx, cy)
 
-      ctx.strokeStyle = `rgba(${rgb},0.22)`
+      ctx.strokeStyle = `rgba(${rgb},0.12)`
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.arc(0, 0, base, 0, Math.PI * 2)
@@ -103,7 +103,7 @@ export function EliteBackdrop() {
       for (let i = 0; i < 120; i++) {
         const a = (i / 120) * Math.PI * 2
         const len = i % 10 === 0 ? 12 : 5
-        ctx.strokeStyle = `rgba(${rgb},${i % 10 === 0 ? 0.55 : 0.25})`
+        ctx.strokeStyle = `rgba(${rgb},${i % 10 === 0 ? 0.32 : 0.14})`
         ctx.beginPath()
         ctx.moveTo(Math.cos(a) * (base - len), Math.sin(a) * (base - len))
         ctx.lineTo(Math.cos(a) * base, Math.sin(a) * base)
@@ -115,7 +115,7 @@ export function EliteBackdrop() {
       ctx.save()
       ctx.rotate(-angle * 0.4)
       ctx.setLineDash([18, 10, 4, 10])
-      ctx.strokeStyle = `rgba(${rgb},0.32)`
+      ctx.strokeStyle = `rgba(${rgb},0.18)`
       ctx.beginPath()
       ctx.arc(0, 0, base * 0.82, 0, Math.PI * 2)
       ctx.stroke()
@@ -125,10 +125,10 @@ export function EliteBackdrop() {
       ctx.save()
       ctx.rotate(angle * 0.7)
       ctx.setLineDash([])
-      ctx.lineWidth = 3
-      ctx.strokeStyle = `rgba(${hot},0.75)`
-      ctx.shadowColor = `rgba(${hot},0.9)`
-      ctx.shadowBlur = 12
+      ctx.lineWidth = 2
+      ctx.strokeStyle = `rgba(${hot},0.35)`
+      ctx.shadowColor = `rgba(${hot},0.6)`
+      ctx.shadowBlur = 6
       ctx.beginPath()
       ctx.arc(0, 0, base * 0.67, 0, Math.PI / 5)
       ctx.stroke()
@@ -139,7 +139,7 @@ export function EliteBackdrop() {
         ctx.save()
         ctx.rotate(angle * 1.3)
         const sweep = ctx.createConicGradient(0, 0, 0)
-        sweep.addColorStop(0, `rgba(${rgb},0.28)`)
+        sweep.addColorStop(0, `rgba(${rgb},0.12)`)
         sweep.addColorStop(0.12, `rgba(${rgb},0)`)
         sweep.addColorStop(1, `rgba(${rgb},0)`)
         ctx.fillStyle = sweep
@@ -158,7 +158,7 @@ export function EliteBackdrop() {
         node.y += node.vy * step
         if (node.x < 0 || node.x > width) node.vx *= -1
         if (node.y < 0 || node.y > height) node.vy *= -1
-        node.flash = Math.max(0, node.flash - 0.03 * step)
+        node.flash = Math.max(0, node.flash - 0.02 * step)
       }
 
       ctx.lineWidth = 1
@@ -168,7 +168,7 @@ export function EliteBackdrop() {
           const dy = nodes[i].y - nodes[j].y
           const distance = Math.hypot(dx, dy)
           if (distance > LINK_DISTANCE) continue
-          ctx.strokeStyle = `rgba(${rgb},${(1 - distance / LINK_DISTANCE) * 0.35})`
+          ctx.strokeStyle = `rgba(${rgb},${(1 - distance / LINK_DISTANCE) * 0.16})`
           ctx.beginPath()
           ctx.moveTo(nodes[i].x, nodes[i].y)
           ctx.lineTo(nodes[j].x, nodes[j].y)
@@ -177,9 +177,10 @@ export function EliteBackdrop() {
       }
 
       for (const node of nodes) {
-        ctx.fillStyle = node.flash > 0 ? `rgba(${hot},${0.4 + node.flash * 0.6})` : `rgba(${rgb},0.7)`
+        ctx.fillStyle =
+          node.flash > 0 ? `rgba(${hot},${0.25 + node.flash * 0.45})` : `rgba(${rgb},0.45)`
         ctx.beginPath()
-        ctx.arc(node.x, node.y, 1.8 + node.flash * 4, 0, Math.PI * 2)
+        ctx.arc(node.x, node.y, 1.4 + node.flash * 3, 0, Math.PI * 2)
         ctx.fill()
       }
 
@@ -193,10 +194,10 @@ export function EliteBackdrop() {
         const y = a.y + (b.y - a.y) * packet.t
         const color = packet.hostile ? hot : alt
         ctx.shadowColor = `rgba(${color},1)`
-        ctx.shadowBlur = 14
-        ctx.fillStyle = `rgba(${color},1)`
+        ctx.shadowBlur = 6
+        ctx.fillStyle = `rgba(${color},0.85)`
         ctx.beginPath()
-        ctx.arc(x, y, 2.6, 0, Math.PI * 2)
+        ctx.arc(x, y, 1.8, 0, Math.PI * 2)
         ctx.fill()
         ctx.shadowBlur = 0
         if (packet.t >= 1) b.flash = 1
@@ -213,8 +214,8 @@ export function EliteBackdrop() {
         from,
         to: pick(candidates).index,
         t: 0,
-        speed: 0.012 + Math.random() * 0.012,
-        hostile: Math.random() < 0.35,
+        speed: 0.006 + Math.random() * 0.006,
+        hostile: Math.random() < 0.18,
       })
     }
 
@@ -228,13 +229,13 @@ export function EliteBackdrop() {
       logs.forEach((line, index) => {
         const age = index / logs.length
         const denied = line.includes("DENIED") || line.includes("WARN")
-        ctx.fillStyle = denied ? `rgba(${hot},${0.15 + age * 0.55})` : `rgba(${rgb},${0.12 + age * 0.5})`
+        ctx.fillStyle = denied ? `rgba(${hot},${0.08 + age * 0.3})` : `rgba(${rgb},${0.07 + age * 0.26})`
         ctx.fillText(line, 24, top + index * lineHeight)
       })
 
       ctx.textAlign = "right"
       hexRows.forEach((row, index) => {
-        ctx.fillStyle = `rgba(${rgb},${0.12 + (index / hexRows.length) * 0.45})`
+        ctx.fillStyle = `rgba(${rgb},${0.06 + (index / hexRows.length) * 0.22})`
         ctx.fillText(`${(index * 16).toString(16).padStart(4, "0")}  ${row}`, width - 24, 24 + index * lineHeight)
       })
       ctx.textAlign = "left"
@@ -265,14 +266,14 @@ export function EliteBackdrop() {
       frame = requestAnimationFrame(loop)
       if (document.hidden) return
       const step = Math.min(3, (time - last) / 16.7 || 1)
-      angle += 0.004 * step
+      angle += 0.002 * step
       spawnTimer += time - (last || time)
       logTimer += time - (last || time)
-      if (spawnTimer > 420) {
+      if (spawnTimer > 1200) {
         spawnTimer = 0
         spawnPacket()
       }
-      if (logTimer > 700) {
+      if (logTimer > 1500) {
         logTimer = 0
         logs = [...logs.slice(1), makeLogLine()]
         hexRows = [...hexRows.slice(1), Array.from({ length: 6 }, () => hex(4)).join(" ")]

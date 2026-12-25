@@ -3,15 +3,13 @@
 import { X } from "lucide-react"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { setManifestoDisabled, useManifestoDisabled } from "@/lib/manifesto-preference"
+import {
+  MANIFESTO_MESSAGE as MESSAGE,
+  MANIFESTO_PARTS,
+  MANIFESTO_SPOTLIGHT_EVENT,
+  scrambleManifesto,
+} from "@/lib/manifesto"
 
-const MESSAGE = "MÁS IMPORTANTE QUE QUIÉN SOY ES CÓMO Y PORQUÉ LO HAGO"
-const MESSAGE_HEAD = "MÁS IMPORTANTE QUE QUIÉN SOY ES "
-const MESSAGE_KEY_ONE = "CÓMO"
-const MESSAGE_MID = " Y "
-const MESSAGE_KEY_TWO = "PORQUÉ"
-const MESSAGE_TAIL = " LO HAGO"
-
-const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&@<>/\\_=+*[]{}^~"
 const FIRST_DELAY_MS = 1400
 const DECODE_MS = 1400
 const HOLD_MS = 5200
@@ -20,16 +18,6 @@ const INTERVAL_MS = 11000
 const FRAME_MS = 36
 
 type Phase = "idle" | "decoding" | "live" | "leaving"
-
-const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
-
-function scrambleMessage(progress: number) {
-  const revealed = Math.floor(progress * MESSAGE.length)
-  return Array.from(MESSAGE, (char, index) => {
-    if (char === " ") return char
-    return index < revealed ? char : randomGlyph()
-  }).join("")
-}
 
 function subscribeReducedMotion(onChange: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -44,6 +32,7 @@ const getReducedMotionOnServer = () => false
  * Emite cada pocos segundos el manifiesto del operador como una transmisión de terminal:
  * los glifos se descifran, la señal se mantiene y se desvanece con un glitch.
  * El botón "No mostrar más" del panel lo desactiva de forma permanente en este navegador.
+ * Mientras el foco ampliado del logo está abierto la transmisión se pausa para no duplicarse.
  */
 export function ManifestoBroadcast() {
   const reducedMotion = useSyncExternalStore(
@@ -54,9 +43,22 @@ export function ManifestoBroadcast() {
   const disabled = useManifestoDisabled()
   const [phase, setPhase] = useState<Phase>("idle")
   const [text, setText] = useState("")
+  const [spotlightOpen, setSpotlightOpen] = useState(false)
 
   useEffect(() => {
-    if (reducedMotion || disabled) return
+    const onSpotlight = (event: Event) => {
+      setSpotlightOpen(Boolean((event as CustomEvent<{ open?: boolean }>).detail?.open))
+    }
+    window.addEventListener(MANIFESTO_SPOTLIGHT_EVENT, onSpotlight)
+    return () => window.removeEventListener(MANIFESTO_SPOTLIGHT_EVENT, onSpotlight)
+  }, [])
+
+  useEffect(() => {
+    if (reducedMotion || disabled || spotlightOpen) {
+      setPhase("idle")
+      setText("")
+      return
+    }
 
     let decodeTimer = 0
     let leaveTimer = 0
@@ -78,7 +80,7 @@ export function ManifestoBroadcast() {
           setPhase("live")
           return
         }
-        setText(scrambleMessage(progress))
+        setText(scrambleManifesto(progress))
       }, FRAME_MS)
 
       leaveTimer = window.setTimeout(() => setPhase("leaving"), DECODE_MS + HOLD_MS)
@@ -100,7 +102,7 @@ export function ManifestoBroadcast() {
       window.clearTimeout(settleTimer)
       window.clearInterval(decodeTimer)
     }
-  }, [reducedMotion, disabled])
+  }, [reducedMotion, disabled, spotlightOpen])
 
   if (disabled) return null
 
@@ -111,7 +113,7 @@ export function ManifestoBroadcast() {
   return (
     <div
       data-phase={dataPhase}
-      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-40 xl:pr-4"
+      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-48 xl:pr-4"
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {visible ? MESSAGE : ""}
@@ -134,11 +136,11 @@ export function ManifestoBroadcast() {
           <span className="manifesto-prompt">&gt;</span>
           {settled ? (
             <span className="manifesto-copy">
-              {MESSAGE_HEAD}
-              <span className="manifesto-accent">{MESSAGE_KEY_ONE}</span>
-              {MESSAGE_MID}
-              <span className="manifesto-accent">{MESSAGE_KEY_TWO}</span>
-              {MESSAGE_TAIL}
+              {MANIFESTO_PARTS.head}
+              <span className="manifesto-accent">{MANIFESTO_PARTS.keyOne}</span>
+              {MANIFESTO_PARTS.mid}
+              <span className="manifesto-accent">{MANIFESTO_PARTS.keyTwo}</span>
+              {MANIFESTO_PARTS.tail}
             </span>
           ) : (
             <span className="manifesto-copy">{text}</span>
