@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import { setManifestoDisabled, useManifestoDisabled } from "@/lib/manifesto-preference"
 
 const MESSAGE = "MÁS IMPORTANTE QUE QUIÉN SOY ES CÓMO Y PORQUÉ LO HAGO"
 const MESSAGE_HEAD = "MÁS IMPORTANTE QUE QUIÉN SOY ES "
@@ -9,8 +10,6 @@ const MESSAGE_KEY_ONE = "CÓMO"
 const MESSAGE_MID = " Y "
 const MESSAGE_KEY_TWO = "PORQUÉ"
 const MESSAGE_TAIL = " LO HAGO"
-
-const DISABLED_STORAGE_KEY = "uplink-manifesto-disabled"
 
 const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&@<>/\\_=+*[]{}^~"
 const FIRST_DELAY_MS = 1400
@@ -41,26 +40,10 @@ function subscribeReducedMotion(onChange: () => void) {
 const getReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const getReducedMotionOnServer = () => false
 
-function readDisabledPreference(): boolean {
-  try {
-    return window.localStorage.getItem(DISABLED_STORAGE_KEY) === "1"
-  } catch {
-    return false
-  }
-}
-
-function storeDisabledPreference() {
-  try {
-    window.localStorage.setItem(DISABLED_STORAGE_KEY, "1")
-  } catch {
-    // Sin almacenamiento disponible: se mantiene desactivado solo en esta visita.
-  }
-}
-
 /**
  * Emite cada pocos segundos el manifiesto del operador como una transmisión de terminal:
  * los glifos se descifran, la señal se mantiene y se desvanece con un glitch.
- * El botón de la esquina lo desactiva de forma permanente en este navegador.
+ * El botón "No mostrar más" del panel lo desactiva de forma permanente en este navegador.
  */
 export function ManifestoBroadcast() {
   const reducedMotion = useSyncExternalStore(
@@ -68,13 +51,9 @@ export function ManifestoBroadcast() {
     getReducedMotion,
     getReducedMotionOnServer
   )
+  const disabled = useManifestoDisabled()
   const [phase, setPhase] = useState<Phase>("idle")
   const [text, setText] = useState("")
-  const [disabled, setDisabled] = useState(false)
-
-  useEffect(() => {
-    if (readDisabledPreference()) setDisabled(true)
-  }, [])
 
   useEffect(() => {
     if (reducedMotion || disabled) return
@@ -123,11 +102,6 @@ export function ManifestoBroadcast() {
     }
   }, [reducedMotion, disabled])
 
-  const disableBroadcast = () => {
-    storeDisabledPreference()
-    setDisabled(true)
-  }
-
   if (disabled) return null
 
   const visible = reducedMotion || phase !== "idle"
@@ -137,7 +111,7 @@ export function ManifestoBroadcast() {
   return (
     <div
       data-phase={dataPhase}
-      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-24 lg:pr-4"
+      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-40 xl:pr-4"
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {visible ? MESSAGE : ""}
@@ -156,15 +130,6 @@ export function ManifestoBroadcast() {
             <i />
           </span>
         </div>
-        <button
-          type="button"
-          onClick={disableBroadcast}
-          aria-label="Desactivar este mensaje para siempre"
-          title="Desactivar este mensaje para siempre"
-          className="manifesto-dismiss"
-        >
-          <X aria-hidden="true" className="size-3" />
-        </button>
         <p className="manifesto-text" aria-hidden="true">
           <span className="manifesto-prompt">&gt;</span>
           {settled ? (
@@ -180,6 +145,17 @@ export function ManifestoBroadcast() {
           )}
           <span className="manifesto-cursor" />
         </p>
+        <div className="manifesto-actions">
+          <button
+            type="button"
+            onClick={() => setManifestoDisabled(true)}
+            title="Desactivar este mensaje para siempre en este navegador"
+            className="manifesto-dismiss"
+          >
+            <X aria-hidden="true" className="size-3" />
+            No mostrar más
+          </button>
+        </div>
         <span className="manifesto-progress" aria-hidden="true" />
       </div>
     </div>

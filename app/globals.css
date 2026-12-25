@@ -748,21 +748,28 @@ code {
   animation: manifesto-beam 2.6s linear infinite;
 }
 
+.manifesto-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.6rem;
+}
+
 .manifesto-dismiss {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.45rem;
-  z-index: 2;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  border: 1px solid color-mix(in oklab, var(--primary) 35%, transparent);
+  gap: 0.35rem;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
   border-radius: 0.4rem;
-  background: color-mix(in oklab, var(--background) 70%, transparent);
-  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--primary) 12%, transparent);
+  font-family: var(--font-hacker);
+  font-size: 0.68rem;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--foreground);
   cursor: pointer;
   pointer-events: auto;
   transition:
@@ -773,9 +780,8 @@ code {
 
 .manifesto-dismiss:hover,
 .manifesto-dismiss:focus-visible {
-  color: var(--foreground);
   border-color: var(--primary);
-  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  background: color-mix(in oklab, var(--primary) 28%, transparent);
 }
 
 .manifesto-dismiss:focus-visible {
@@ -786,7 +792,6 @@ code {
 .manifesto-meta {
   position: relative;
   z-index: 1;
-  padding-right: 2.25rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;

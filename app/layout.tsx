@@ -3,6 +3,7 @@ import { Share_Tech_Mono } from 'next/font/google'
 import { ThemeProvider } from '@/components/theme-provider'
 import { MatrixRain } from '@/components/matrix-rain'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { ManifestoToggle } from '@/components/manifesto-toggle'
 import { ManifestoBroadcast } from '@/components/manifesto-broadcast'
 import './globals.css'
 
@@ -31,6 +32,7 @@ export default function RootLayout({
           <MatrixRain />
           <div className="relative z-10">{children}</div>
           <ThemeToggle />
+          <ManifestoToggle />
           <ManifestoBroadcast />
         </ThemeProvider>
       </body>
