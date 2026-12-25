@@ -20,6 +20,7 @@ import {
   parseLicenseKey,
   planRenewal,
   type BitsellUpdateCode,
+  type CurrentLicenseData,
   type GeneratedLicense,
   type GenerateLicenseInput,
   type GenerateVipLicenseInput,
@@ -101,7 +102,8 @@ export async function generateLicense(
   const { licenseId, ownerName } = input
   let { validityDays, activationDate } = input
   let renewal: RenewalInfo | undefined
-  let previousActivationDate: string | undefined
+  // Datos de la lic_info instalada: la renovación los conoce por la clave actual; el resto, por el formulario.
+  let currentLicense: CurrentLicenseData | undefined = input.currentLicense
 
   if (input.renewal) {
     const previous = await validateLicense(input.renewal.previousLicenseKey, now)
@@ -127,7 +129,10 @@ export async function generateLicense(
 
     activationDate = plan.activationDate
     validityDays = plan.validityDays
-    previousActivationDate = previous.parsedData.activationDate
+    currentLicense = {
+      activationDate: previous.parsedData.activationDate,
+      ownerName: previous.parsedData.ownerName,
+    }
     renewal = {
       mode: input.renewal.mode,
       previousLicenseId: previous.parsedData.licenseId,
@@ -169,18 +174,69 @@ export async function generateLicense(
     license_id: licenseId,
   }
 
-  const bitsellUpdateCode = await createBitsellUpdateCode({
-    hashString,
+  const isInfinite = validityDays >= VIP_INFINITE_DAYS
+  const mainSignature = { hashString, activationDate, validityDays, ownerName }
+
+  // BITSELL verifica password_verify(init . '-' . días . '-' . owner) contra la lic_info instalada.
+  // Este código solo pasa cuando lic_info ya tiene los datos nuevos, es decir, tras aplicar el SQL.
+  const bitsellUpdateCodeAfterSql = await signUpdateCode({
     activationDate,
     validityDays,
     ownerName,
     expirationDate: verification.expirationDate,
-    originalActivationDate: previousActivationDate,
+    requiresSql: true,
+    reuse: mainSignature,
   })
+
+  // Código directo para la lic_info que ya está en el negocio: firma su init y su owner y fija
+  // los días totales necesarios para que el vencimiento coincida con la licencia generada.
+  let bitsellUpdateCode: BitsellUpdateCode | undefined
+  let directUpdateIssue: string | undefined
+  if (currentLicense) {
+    const currentStart = parseLocalDate(currentLicense.activationDate)
+    if (!currentStart) {
+      directUpdateIssue = "La fecha de activación instalada (init) no es válida."
+    } else if (currentLicense.activationDate === activationDate && currentLicense.ownerName === ownerName) {
+      bitsellUpdateCode = bitsellUpdateCodeAfterSql
+        ? { ...bitsellUpdateCodeAfterSql, requiresSql: false }
+        : undefined
+    } else if (isInfinite) {
+      bitsellUpdateCode = await signUpdateCode({
+        activationDate: currentLicense.activationDate,
+        validityDays: VIP_INFINITE_DAYS,
+        ownerName: currentLicense.ownerName,
+        expirationDate: addDaysIso(currentLicense.activationDate, VIP_INFINITE_DAYS),
+        requiresSql: false,
+      })
+      if (!bitsellUpdateCode) {
+        directUpdateIssue = "No se pudo firmar el código directo con los datos instalados."
+      }
+    } else {
+      const targetExpiration = parseLocalDate(verification.expirationDate)
+      const totalDays = targetExpiration ? daysBetween(currentStart, targetExpiration) : 0
+      if (totalDays < 1) {
+        directUpdateIssue = `El vencimiento (${verification.expirationDate}) no es posterior a la fecha de activación instalada (${currentLicense.activationDate}): el código directo dejaría 0 días de licencia. Aplique el SQL o elija un vencimiento posterior.`
+      } else if (totalDays > MAX_LICENSE_VALIDITY_DAYS) {
+        directUpdateIssue = `El código directo necesitaría ${totalDays.toLocaleString("es-ES")} días y el máximo es ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")}. Aplique el SQL.`
+      } else {
+        bitsellUpdateCode = await signUpdateCode({
+          activationDate: currentLicense.activationDate,
+          validityDays: totalDays,
+          ownerName: currentLicense.ownerName,
+          expirationDate: verification.expirationDate,
+          requiresSql: false,
+        })
+        if (!bitsellUpdateCode) {
+          directUpdateIssue =
+            "Los datos de la licencia instalada superan el límite de verificación; acorte el nombre del propietario."
+        }
+      }
+    }
+  }
 
   return {
     kind: "standard",
-    isInfinite: validityDays >= VIP_INFINITE_DAYS,
+    isInfinite,
     licenseId,
     ownerName,
     validityDays,
@@ -199,6 +255,8 @@ export async function generateLicense(
     },
     renewal,
     bitsellUpdateCode,
+    bitsellUpdateCodeAfterSql,
+    directUpdateIssue,
   }
 }
 
@@ -206,7 +264,8 @@ export async function generateLicense(
  * Licencia VIP: misma firma bcrypt y mismo formato de 5 partes que la licencia estándar (idéntico
  * al de la licencia válida de referencia), pero admite tramos VIP y el modo tiempo infinito
  * (qty = 360.000 días, el valor que usa UPLINK para una licencia sin vencimiento).
- * El SQL resultante sustituye la licencia existente en lic_info y en lic_code.
+ * El SQL resultante sustituye la licencia existente en lic_info y en lic_code, y el código
+ * directo (firmado sobre la lic_info instalada) la sobrescribe desde «Actualizar licencia».
  */
 export async function generateVipLicense(
   input: GenerateVipLicenseInput,
@@ -224,43 +283,56 @@ export async function generateVipLicense(
   }
 }
 
+function addDaysIso(isoDate: string, days: number): string {
+  const start = parseLocalDate(isoDate)
+  if (!start) return isoDate
+  return formatIsoDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + days))
+}
+
 /**
- * Construye el código {hash}@{días} que valida la pantalla «Actualizar licencia» de BITSELL.
- * BITSELL conserva el init de lic_info y solo guarda qty y string, así que el hash debe firmar
- * ese init original con los días totales hasta el vencimiento deseado (init + días = vencimiento).
+ * Construye el código {hash}@{días} que valida la pantalla «Actualizar licencia» de BITSELL:
+ * password_verify(init . '-' . días . '-' . owner, hash) con el init, los días totales y el owner
+ * que quedarán en lic_info. El hash se reutiliza si coincide con la firma principal (mismo texto).
  */
-async function createBitsellUpdateCode(params: {
-  hashString: string
+async function signUpdateCode(params: {
   activationDate: string
   validityDays: number
   ownerName: string
   expirationDate: string
-  originalActivationDate?: string
+  requiresSql: boolean
+  reuse?: { hashString: string; activationDate: string; validityDays: number; ownerName: string }
 }): Promise<BitsellUpdateCode | undefined> {
-  const baseDate = params.originalActivationDate ?? params.activationDate
-  const baseStart = parseLocalDate(baseDate)
+  const start = parseLocalDate(params.activationDate)
   const expiration = parseLocalDate(params.expirationDate)
-  if (!baseStart || !expiration) return undefined
-
-  const validityDays = daysBetween(baseStart, expiration)
-  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_LICENSE_VALIDITY_DAYS) {
+  if (!start || !expiration) return undefined
+  if (
+    !Number.isSafeInteger(params.validityDays) ||
+    params.validityDays < 1 ||
+    params.validityDays > MAX_LICENSE_VALIDITY_DAYS
+  ) {
     return undefined
   }
 
-  const validationString = generateValidationString(baseDate, validityDays, params.ownerName)
+  const validationString = generateValidationString(params.activationDate, params.validityDays, params.ownerName)
   if (exceedsBcryptLimit(validationString)) return undefined
 
+  const reuse = params.reuse
   const hashString =
-    baseDate === params.activationDate && validityDays === params.validityDays
-      ? params.hashString
+    reuse &&
+    reuse.activationDate === params.activationDate &&
+    reuse.validityDays === params.validityDays &&
+    reuse.ownerName === params.ownerName
+      ? reuse.hashString
       : toPhpBcryptHash(await bcrypt.hash(validationString, BCRYPT_COST))
 
   return {
-    code: [hashString, validityDays].join(LICENSE_KEY_SEPARATOR),
+    code: [hashString, params.validityDays].join(LICENSE_KEY_SEPARATOR),
     hashString,
-    activationDate: baseDate,
-    validityDays,
+    activationDate: params.activationDate,
+    validityDays: params.validityDays,
     expirationDate: params.expirationDate,
+    ownerName: params.ownerName,
+    requiresSql: params.requiresSql,
   }
 }
 
@@ -274,22 +346,19 @@ export async function reissueLicense(
   now: Date = new Date()
 ): Promise<GeneratedLicense> {
   const { previousActivationDate, ...licenseInput } = input
-  const license = await generateLicense(licenseInput, now)
-
-  const bitsellUpdateCode = previousActivationDate
-    ? await createBitsellUpdateCode({
-        hashString: license.hashString,
-        activationDate: license.activationDate,
-        validityDays: license.validityDays,
-        ownerName: license.ownerName,
-        expirationDate: license.expirationDate,
-        originalActivationDate: previousActivationDate,
-      })
-    : license.bitsellUpdateCode
+  // La lic_info instalada conserva el init original; el código directo se firma sobre él.
+  const license = await generateLicense(
+    {
+      ...licenseInput,
+      currentLicense: previousActivationDate
+        ? { activationDate: previousActivationDate, ownerName: input.ownerName }
+        : undefined,
+    },
+    now
+  )
 
   return {
     ...license,
-    bitsellUpdateCode,
     sqlStatement: `-- Reemisión: sustituye la licencia existente ${license.licenseId} de ${license.ownerName}.\n${license.sqlStatement}`,
   }
 }

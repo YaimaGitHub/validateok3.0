@@ -31,7 +31,9 @@ export function LicenseFormatCard() {
           formato de 5 partes, con tramos de validez de 30 días, 1 a 5 años y tiempo infinito. El tiempo infinito se
           firma con <code className="rounded bg-background px-1 font-mono text-foreground">360.000</code> días
           (qty = 360.000, igual que la fila real de lic_info), de modo que UPLINK nunca la considera vencida y el
-          validador la reconoce como licencia VIP sin vencimiento.
+          validador la reconoce como licencia VIP sin vencimiento. La pestaña VIP pide además la fecha de activación y
+          el propietario de la licencia instalada (init y owner de lic_info) para firmar el código directo que
+          BITSELL acepta sin error.
         </p>
 
         <p className="text-muted-foreground">
@@ -57,15 +59,29 @@ export function LicenseFormatCard() {
         <p className="text-muted-foreground">
           La pantalla <span className="font-medium text-foreground">Actualizar licencia</span> de BITSELL espera el
           código manual{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">{"{hash}@{días}"}</code>, donde el hash
-          firma el <code className="rounded bg-background px-1 font-mono text-foreground">init</code> que ya está en{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>, los días totales y el
-          propietario. BITSELL solo actualiza <code className="rounded bg-background px-1 font-mono text-foreground">qty</code>{" "}
-          y <code className="rounded bg-background px-1 font-mono text-foreground">string</code>: el{" "}
-          <code className="rounded bg-background px-1 font-mono text-foreground">init</code> no cambia y los días son
-          el total desde esa fecha, no los restantes. Por eso la clave UPLINK de 5 partes no sirve en esa pantalla.
-          Cada licencia generada incluye su código BITSELL listo para pegar; si la licencia ya está instalada, esa es la
-          vía rápida, y si se cambia la fecha de activación conviene aplicar el SQL.
+          <code className="rounded bg-background px-1 font-mono text-foreground">{"{hash}@{días}"}</code> y lo comprueba
+          con{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">
+            {"password_verify(init + '-' + días + '-' + owner, hash)"}
+          </code>{" "}
+          usando el <code className="rounded bg-background px-1 font-mono text-foreground">init</code> y el{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">owner</code> que ya están en{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>. Después BITSELL solo
+          guarda <code className="rounded bg-background px-1 font-mono text-foreground">qty</code> y{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">string</code>: el init, el propietario
+          y el ID instalados no cambian, y los días son el total desde ese init, no los restantes. Por eso la clave
+          UPLINK de 5 partes no sirve en esa pantalla y un código firmado con una fecha o un propietario nuevos es
+          rechazado con «La clave de licencia no es válida para este negocio».
+        </p>
+
+        <p className="text-muted-foreground">
+          Cada licencia generada incluye dos códigos BITSELL: el{" "}
+          <span className="font-medium text-foreground">código directo</span>, firmado con el init y el owner de la
+          licencia instalada (indicados en el formulario o tomados de la clave actual al renovar) y con los días
+          totales necesarios para que venza igual que la licencia nueva, que sobrescribe la licencia sin ejecutar SQL;
+          y el <span className="font-medium text-foreground">código posterior al SQL</span>, firmado con los datos
+          nuevos, que BITSELL acepta una vez aplicado el SQL. Aplicar el SQL permite además cambiar la fecha de
+          activación, el propietario y el ID de la licencia instalada.
         </p>
 
         <p className="text-muted-foreground">

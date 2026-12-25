@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { CurrentLicenseFields } from "@/components/license/current-license-fields"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
@@ -30,6 +31,9 @@ interface GenerateFormValues {
   activationDate: string
   previousLicenseKey: string
   renewalMode: RenewalMode
+  currentSource: string
+  currentActivationDate: string
+  currentOwnerName: string
 }
 
 type GenerateFormField = keyof GenerateFormValues
@@ -51,6 +55,9 @@ function createInitialValues(): GenerateFormValues {
     activationDate: "",
     previousLicenseKey: "",
     renewalMode: "extend",
+    currentSource: "",
+    currentActivationDate: "",
+    currentOwnerName: "",
   }
 }
 
@@ -96,20 +103,35 @@ export function GenerateLicenseForm() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const { previousLicenseKey, renewalMode, ...licenseValues } = values
+    const usingPreviousKey = Boolean(values.previousLicenseKey.trim())
     const parsed = generateLicenseInputSchema.safeParse({
-      ...licenseValues,
-      renewal: previousLicenseKey.trim() ? { previousLicenseKey, mode: renewalMode } : undefined,
+      licenseId: values.licenseId,
+      ownerName: values.ownerName,
+      validityDays: values.validityDays,
+      activationDate: values.activationDate,
+      renewal: usingPreviousKey
+        ? { previousLicenseKey: values.previousLicenseKey, mode: values.renewalMode }
+        : undefined,
+      currentLicense:
+        !usingPreviousKey && values.currentActivationDate.trim() && values.currentOwnerName.trim()
+          ? { activationDate: values.currentActivationDate, ownerName: values.currentOwnerName }
+          : undefined,
     })
     if (!parsed.success) {
-      const errors = parsed.error.flatten().fieldErrors
-      setFieldErrors({
-        licenseId: errors.licenseId?.[0],
-        ownerName: errors.ownerName?.[0],
-        validityDays: errors.validityDays?.[0],
-        activationDate: errors.activationDate?.[0],
-        previousLicenseKey: errors.renewal?.[0],
-      })
+      const nextErrors: GenerateFieldErrors = {}
+      for (const issue of parsed.error.issues) {
+        const [root, child] = issue.path.map(String)
+        if (root === "renewal") {
+          nextErrors.previousLicenseKey ??= issue.message
+        } else if (root === "currentLicense" && child === "activationDate") {
+          nextErrors.currentActivationDate ??= issue.message
+        } else if (root === "currentLicense" && child === "ownerName") {
+          nextErrors.currentOwnerName ??= issue.message
+        } else if (root === "licenseId" || root === "ownerName" || root === "validityDays" || root === "activationDate") {
+          nextErrors[root] ??= issue.message
+        }
+      }
+      setFieldErrors(nextErrors)
       return
     }
 
@@ -348,6 +370,37 @@ export function GenerateLicenseForm() {
                 </div>
               )}
             </section>
+
+            {!previousKeyText && (
+              <CurrentLicenseFields
+                idPrefix="generate"
+                source={values.currentSource}
+                activationDate={values.currentActivationDate}
+                ownerName={values.currentOwnerName}
+                onSourceChange={(value) => {
+                  setValues((current) => ({ ...current, currentSource: value }))
+                  setFieldErrors((current) => ({
+                    ...current,
+                    currentActivationDate: undefined,
+                    currentOwnerName: undefined,
+                  }))
+                }}
+                onActivationDateChange={(value) => {
+                  updateField("currentActivationDate", value)
+                  setFieldErrors((current) => ({ ...current, currentActivationDate: undefined }))
+                }}
+                onOwnerNameChange={(value) => {
+                  updateField("currentOwnerName", value)
+                  setFieldErrors((current) => ({ ...current, currentOwnerName: undefined }))
+                }}
+                errors={{
+                  activationDate: fieldErrors.currentActivationDate,
+                  ownerName: fieldErrors.currentOwnerName,
+                }}
+                title="Licencia instalada en el negocio (opcional, para el código directo)"
+                description="Si va a reemplazar una licencia ya instalada sin ejecutar el SQL, indique el init y el owner de su fila lic_info (o pegue la clave/SQL actuales): con ellos se firma el código que «Actualizar licencia» de BITSELL acepta contra la licencia instalada. Si pegó la clave actual arriba, esos datos ya se toman de ella."
+              />
+            )}
 
             <LicenseField
               id="adminSecret"

@@ -16,6 +16,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { CurrentLicenseFields } from "@/components/license/current-license-fields"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
 import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
@@ -25,9 +26,11 @@ import {
   VIP_INFINITE_DAYS,
   VIP_VALIDITY_PRESETS,
   calculateExpirationDate,
+  daysBetween,
   formatIsoDate,
   generateLicenseId,
   generateVipLicenseInputSchema,
+  parseLocalDate,
   type GeneratedLicense,
 } from "@/lib/license-types"
 
@@ -36,6 +39,9 @@ interface VipFormValues {
   ownerName: string
   validityDays: string
   activationDate: string
+  currentSource: string
+  currentActivationDate: string
+  currentOwnerName: string
 }
 
 type VipFormField = keyof VipFormValues
@@ -49,6 +55,9 @@ function createInitialValues(): VipFormValues {
     ownerName: "",
     validityDays: DEFAULT_VIP_DAYS,
     activationDate: "",
+    currentSource: "",
+    currentActivationDate: "",
+    currentOwnerName: "",
   }
 }
 
@@ -73,6 +82,20 @@ export function GenerateVipLicenseForm() {
       ? calculateExpirationDate(values.activationDate, validityNumber)
       : null
 
+  const installedStart = parseLocalDate(values.currentActivationDate)
+  const targetExpiration = expirationDate ? parseLocalDate(expirationDate) : null
+  const directDaysPreview = isInfinite
+    ? VIP_INFINITE_DAYS
+    : installedStart && targetExpiration
+      ? daysBetween(installedStart, targetExpiration)
+      : null
+  const installedDiffers = Boolean(
+    values.currentActivationDate &&
+      values.currentOwnerName.trim() &&
+      (values.currentActivationDate !== values.activationDate ||
+        values.currentOwnerName.trim() !== values.ownerName.trim())
+  )
+
   const updateField = (field: VipFormField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
   }
@@ -80,15 +103,29 @@ export function GenerateVipLicenseForm() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const parsed = generateVipLicenseInputSchema.safeParse(values)
+    const parsed = generateVipLicenseInputSchema.safeParse({
+      licenseId: values.licenseId,
+      ownerName: values.ownerName,
+      validityDays: values.validityDays,
+      activationDate: values.activationDate,
+      currentLicense: {
+        activationDate: values.currentActivationDate,
+        ownerName: values.currentOwnerName,
+      },
+    })
     if (!parsed.success) {
-      const errors = parsed.error.flatten().fieldErrors
-      setFieldErrors({
-        licenseId: errors.licenseId?.[0],
-        ownerName: errors.ownerName?.[0],
-        validityDays: errors.validityDays?.[0],
-        activationDate: errors.activationDate?.[0],
-      })
+      const errors: VipFieldErrors = {}
+      for (const issue of parsed.error.issues) {
+        const [root, child] = issue.path.map(String)
+        if (root === "currentLicense" && child === "activationDate") {
+          errors.currentActivationDate ??= issue.message
+        } else if (root === "currentLicense" && child === "ownerName") {
+          errors.currentOwnerName ??= issue.message
+        } else if (root === "licenseId" || root === "ownerName" || root === "validityDays" || root === "activationDate") {
+          errors[root] ??= issue.message
+        }
+      }
+      setFieldErrors(errors)
       return
     }
 
@@ -137,9 +174,10 @@ export function GenerateVipLicenseForm() {
           </div>
           <CardDescription>
             Licencia con la misma firma UPLINK y formato de 5 partes, con tramos VIP de validez y opción de tiempo
-            infinito. Su SQL sustituye la licencia existente en{" "}
+            infinito. Indique también los datos de la licencia instalada para que el código que acepta «Actualizar
+            licencia» de BITSELL sobrescriba la licencia existente; su SQL reemplaza{" "}
             <span className="font-mono text-foreground">lic_info</span> y{" "}
-            <span className="font-mono text-foreground">lic_code</span>.
+            <span className="font-mono text-foreground">lic_code</span> con los datos nuevos.
           </CardDescription>
         </CardHeader>
 
@@ -260,6 +298,44 @@ export function GenerateVipLicenseForm() {
               </LicenseField>
             </div>
 
+            <CurrentLicenseFields
+              idPrefix="vip"
+              required
+              source={values.currentSource}
+              activationDate={values.currentActivationDate}
+              ownerName={values.currentOwnerName}
+              onSourceChange={(value) => {
+                setValues((current) => ({ ...current, currentSource: value }))
+                setFieldErrors((current) => ({
+                  ...current,
+                  currentActivationDate: undefined,
+                  currentOwnerName: undefined,
+                }))
+              }}
+              onActivationDateChange={(value) => {
+                updateField("currentActivationDate", value)
+                setFieldErrors((current) => ({ ...current, currentActivationDate: undefined }))
+              }}
+              onOwnerNameChange={(value) => {
+                updateField("currentOwnerName", value)
+                setFieldErrors((current) => ({ ...current, currentOwnerName: undefined }))
+              }}
+              errors={{
+                activationDate: fieldErrors.currentActivationDate,
+                ownerName: fieldErrors.currentOwnerName,
+              }}
+              title="Licencia instalada actualmente en el negocio (lic_info)"
+              description="BITSELL verifica «Actualizar licencia» con password_verify(init + '-' + días + '-' + owner) usando la lic_info que ya está instalada. Copie el init y el owner de la fila id 1 del negocio, o pegue su clave actual o su SQL para autocompletarlos: con esos datos el código generado sobrescribe la licencia sin el error «no es válida para este negocio»."
+            />
+
+            {installedDiffers && (
+              <p className="text-xs text-muted-foreground">
+                El código directo conserva la fecha de activación, el propietario y el ID instalados; solo actualiza los
+                días y la firma, con el mismo vencimiento que la licencia VIP. Para aplicar también el propietario, la
+                fecha o el ID nuevos, ejecute el SQL generado.
+              </p>
+            )}
+
             <section className="vip-console" aria-label="Vista previa de la licencia VIP">
               <p className="vip-console-prompt">
                 root@uplink:~$ preview --vip --sign bcrypt
@@ -297,6 +373,22 @@ export function GenerateVipLicenseForm() {
                 <div>
                   <dt>Firma</dt>
                   <dd className="font-mono">bcrypt $2y$10 · fecha-días-propietario</dd>
+                </div>
+                <div>
+                  <dt>Licencia instalada (init · owner)</dt>
+                  <dd className="font-mono">
+                    {values.currentActivationDate && values.currentOwnerName.trim()
+                      ? `${values.currentActivationDate} · ${values.currentOwnerName.trim()}`
+                      : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Días del código directo (qty)</dt>
+                  <dd className={directDaysPreview && directDaysPreview > 0 ? "font-mono text-primary" : "font-mono"}>
+                    {directDaysPreview && directDaysPreview > 0
+                      ? `${directDaysPreview.toLocaleString("es-ES")} días desde el init instalado`
+                      : "—"}
+                  </dd>
                 </div>
               </dl>
             </section>
@@ -350,7 +442,7 @@ export function GenerateVipLicenseForm() {
         <GeneratedLicenseResult
           license={generatedLicense}
           title="Licencia VIP generada"
-          description="Clave VIP verificada. Aplique el SQL para sustituir la licencia existente en lic_info y lic_code (bd_pos)."
+          description="Clave VIP verificada. El código directo sobrescribe la licencia instalada desde «Actualizar licencia» de BITSELL y el SQL sustituye lic_info y lic_code por los datos nuevos."
         />
       )}
     </div>

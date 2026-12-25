@@ -97,9 +97,21 @@ export interface LicenseVerification {
 export interface BitsellUpdateCode {
   code: string
   hashString: string
+  /** init de lic_info sobre el que se firma el código. */
   activationDate: string
+  /** qty (días totales) que guardará la actualización. */
   validityDays: number
   expirationDate: string
+  /** owner de lic_info con el que se firma el código. */
+  ownerName: string
+  /** true si el código solo verifica después de aplicar el SQL que reemplaza lic_info. */
+  requiresSql: boolean
+}
+
+/** Datos de la fila lic_info instalada en el negocio con los que BITSELL verifica la actualización. */
+export interface CurrentLicenseData {
+  activationDate: string
+  ownerName: string
 }
 
 export interface GeneratedLicense {
@@ -118,8 +130,16 @@ export interface GeneratedLicense {
   /** Resultado de validar la clave recién generada con el mismo algoritmo que usa el validador. */
   verification: LicenseVerification
   renewal?: RenewalInfo
-  /** Código para «Actualizar licencia» de BITSELL; falta si no puede firmarse sobre el init existente. */
+  /**
+   * Código que BITSELL acepta ahora en «Actualizar licencia»: firma el init y el owner de la
+   * lic_info instalada y sobrescribe qty y string. Falta si no se indicaron esos datos o si la
+   * licencia instalada no puede representarlos (ver directUpdateIssue).
+   */
   bitsellUpdateCode?: BitsellUpdateCode
+  /** Código que BITSELL acepta solo después de aplicar el SQL (lic_info ya con los datos nuevos). */
+  bitsellUpdateCodeAfterSql?: BitsellUpdateCode
+  /** Motivo por el que no se pudo firmar el código directo sobre la licencia instalada. */
+  directUpdateIssue?: string
 }
 
 export interface ValidationResult {
@@ -453,6 +473,23 @@ const renewalSchema = z.object({
   mode: z.enum(["replace", "extend"], { errorMap: () => ({ message: "Modo de renovación inválido" }) }),
 })
 
+/**
+ * Fila lic_info instalada en el negocio. BITSELL verifica el código manual con
+ * password_verify(init . '-' . días . '-' . owner) usando estos valores, no los de la licencia nueva.
+ */
+const currentLicenseSchema = z.object(
+  {
+    activationDate: activationDateSchema,
+    ownerName: ownerNameSchema,
+  },
+  {
+    required_error:
+      "Indique la fecha de activación y el propietario de la licencia instalada (lic_info)",
+    invalid_type_error:
+      "Indique la fecha de activación y el propietario de la licencia instalada (lic_info)",
+  }
+)
+
 function addBcryptLimitIssue(
   input: { activationDate: string; validityDays: number; ownerName: string },
   ctx: z.RefinementCtx
@@ -477,6 +514,7 @@ export const generateLicenseInputSchema = z.object({
   validityDays: validityDaysSchema,
   activationDate: activationDateSchema,
   renewal: renewalSchema.optional(),
+  currentLicense: currentLicenseSchema.optional(),
 }).superRefine(addBcryptLimitIssue)
 
 export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>
@@ -485,6 +523,9 @@ export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>
  * Licencia VIP: misma firma y formato de 5 partes que la estándar, pero admite los tramos VIP
  * (30 días, 1 a 5 años y tiempo infinito = 360.000 días). Sustituye la licencia existente en
  * lic_info y en lic_code al aplicar su SQL.
+ *
+ * Exige los datos de la lic_info instalada (currentLicense) para poder firmar además el código
+ * que BITSELL acepta en «Actualizar licencia» contra la licencia que ya está en el negocio.
  */
 export const generateVipLicenseInputSchema = z
   .object({
@@ -492,6 +533,7 @@ export const generateVipLicenseInputSchema = z
     ownerName: ownerNameSchema,
     validityDays: extendedValidityDaysSchema,
     activationDate: activationDateSchema,
+    currentLicense: currentLicenseSchema,
   })
   .superRefine(addBcryptLimitIssue)
 
