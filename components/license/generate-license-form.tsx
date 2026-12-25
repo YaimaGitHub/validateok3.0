@@ -393,6 +393,13 @@ export function GenerateLicenseForm() {
                   updateField("currentOwnerName", value)
                   setFieldErrors((current) => ({ ...current, currentOwnerName: undefined }))
                 }}
+                onParsed={(parsed) => {
+                  setValues((current) => ({
+                    ...current,
+                    ownerName: current.ownerName.trim() ? current.ownerName : parsed.ownerName,
+                  }))
+                  setFieldErrors((current) => ({ ...current, ownerName: undefined }))
+                }}
                 errors={{
                   activationDate: fieldErrors.currentActivationDate,
                   ownerName: fieldErrors.currentOwnerName,

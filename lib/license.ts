@@ -214,8 +214,12 @@ export async function generateLicense(
     } else {
       const targetExpiration = parseLocalDate(verification.expirationDate)
       const totalDays = targetExpiration ? daysBetween(currentStart, targetExpiration) : 0
+      // BITSELL trata como vencida una licencia con 0 días restantes (el mismo día del vencimiento).
+      const remainingAfterDirect = verification.daysRemaining ?? 0
       if (totalDays < 1) {
         directUpdateIssue = `El vencimiento (${verification.expirationDate}) no es posterior a la fecha de activación instalada (${currentLicense.activationDate}): el código directo dejaría 0 días de licencia. Aplique el SQL o elija un vencimiento posterior.`
+      } else if (remainingAfterDirect < 1) {
+        directUpdateIssue = `El vencimiento (${verification.expirationDate}) es hoy: BITSELL considera vencida una licencia con 0 días restantes. Elija un vencimiento posterior a hoy o aplique el SQL.`
       } else if (totalDays > MAX_LICENSE_VALIDITY_DAYS) {
         directUpdateIssue = `El código directo necesitaría ${totalDays.toLocaleString("es-ES")} días y el máximo es ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")}. Aplique el SQL.`
       } else {

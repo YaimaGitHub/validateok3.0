@@ -75,13 +75,17 @@ export function LicenseFormatCard() {
         </p>
 
         <p className="text-muted-foreground">
-          Cada licencia generada incluye dos códigos BITSELL: el{" "}
-          <span className="font-medium text-foreground">código directo</span>, firmado con el init y el owner de la
-          licencia instalada (indicados en el formulario o tomados de la clave actual al renovar) y con los días
-          totales necesarios para que venza igual que la licencia nueva, que sobrescribe la licencia sin ejecutar SQL;
-          y el <span className="font-medium text-foreground">código posterior al SQL</span>, firmado con los datos
-          nuevos, que BITSELL acepta una vez aplicado el SQL. Aplicar el SQL permite además cambiar la fecha de
-          activación, el propietario y el ID de la licencia instalada.
+          Hay dos caminos y{" "}
+          <span className="font-medium text-foreground">no se deben mezclar</span>: el{" "}
+          <span className="font-medium text-foreground">código directo</span> sirve solo si NO se ejecuta el SQL y
+          conserva el init, el owner y el ID instalados; el{" "}
+          <span className="font-medium text-foreground">código posterior al SQL</span> solo sirve después de ejecutar
+          el SQL, que cambia init, owner e ID. Si se ejecuta el SQL y luego se pega el código directo, BITSELL responde
+          «La clave de licencia no es válida para este negocio. No se modificó la licencia actual.» porque el init ya
+          es otro. Cuando la licencia instalada está vencida (o vence hoy, que BITSELL ya cuenta como vencida) la
+          sesión se cierra y la pantalla de licencia del login usa un token temporal: si aparece «La sesión ha expirado.
+          Recarga la página e inténtalo de nuevo.», recargue la página de BITSELL antes de pegar el código o, mejor,
+          aplique el SQL y vuelva a iniciar sesión.
         </p>
 
         <p className="text-muted-foreground">

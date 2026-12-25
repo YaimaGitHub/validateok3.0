@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Crown,
   Database,
@@ -7,17 +8,65 @@ import {
   KeyRound,
   RefreshCw,
   ShieldCheck,
+  Terminal,
 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { CopyButton } from "@/components/license/copy-button"
 import { HackerFx } from "@/components/license/hacker-fx"
-import type { GeneratedLicense } from "@/lib/license-types"
+import type { BitsellUpdateCode, GeneratedLicense } from "@/lib/license-types"
 
 interface GeneratedLicenseResultProps {
   license: GeneratedLicense
   title?: string
   description?: string
+}
+
+interface UpdateCodeBlockProps {
+  id: string
+  heading: string
+  code: BitsellUpdateCode
+  children: React.ReactNode
+}
+
+function UpdateCodeBlock({ id, heading, code, children }: UpdateCodeBlockProps) {
+  return (
+    <section className="space-y-3" aria-labelledby={id}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id={id} className="flex items-center gap-2 font-semibold text-foreground">
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          {heading}
+        </h3>
+        <CopyButton value={code.code} label="Copiar código" />
+      </div>
+      <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
+        {code.code}
+      </p>
+      <div className="space-y-1 text-xs text-muted-foreground">{children}</div>
+    </section>
+  )
+}
+
+function SqlBlock({ license }: { license: GeneratedLicense }) {
+  return (
+    <section className="space-y-3" aria-labelledby="license-sql-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="license-sql-title" className="flex items-center gap-2 font-semibold text-foreground">
+          <Database className="h-4 w-4" aria-hidden="true" />
+          SQL para lic_info y lic_code
+        </h3>
+        <CopyButton value={license.sqlStatement} label="Copiar SQL" />
+      </div>
+      <pre className="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs leading-relaxed text-foreground">
+        {license.sqlStatement}
+      </pre>
+      <p className="text-xs text-muted-foreground">
+        Sustituye la licencia existente: actualiza la fila id 1 de lic_info (init, qty, owner, string, license_id) y la
+        fila id 1 de lic_code (code). Si las filas no existen, las crea. Después de ejecutarlo, recargue BITSELL e
+        inicie sesión de nuevo.
+      </p>
+    </section>
+  )
 }
 
 export function GeneratedLicenseResult({
@@ -57,11 +106,10 @@ export function GeneratedLicenseResult({
       (bitsellUpdateCode.activationDate !== license.activationDate ||
         bitsellUpdateCode.ownerName !== license.ownerName)
   )
+  const hasTwoPaths = Boolean(directKeepsInstalled && bitsellUpdateCode)
 
   return (
-    <Card
-      className={`reveal-result border-success/40 bg-success/5 ${isVip ? "vip-result" : ""}`}
-    >
+    <Card className={`reveal-result border-success/40 bg-success/5 ${isVip ? "vip-result" : ""}`}>
       <HackerFx />
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -84,60 +132,169 @@ export function GeneratedLicenseResult({
       </CardHeader>
 
       <CardContent className="space-y-6">
-        {bitsellUpdateCode && (
-          <section className="space-y-3" aria-labelledby="license-bitsell-title">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="license-bitsell-title" className="flex items-center gap-2 font-semibold text-foreground">
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Código para «Actualizar licencia» (BITSELL)
-              </h3>
-              <CopyButton value={bitsellUpdateCode.code} label="Copiar código" />
+        {hasTwoPaths && bitsellUpdateCode && (
+          <div className="space-y-6 rounded-lg border border-warning/60 bg-warning/10 p-4">
+            <div className="flex items-start gap-2 text-sm text-foreground" role="status">
+              <Terminal className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="space-y-2">
+                <p className="font-semibold">Elija UN solo camino y no los mezcle</p>
+                <p className="text-xs text-muted-foreground">
+                  La licencia nueva tiene una fecha de activación o un propietario distintos de los instalados, así que
+                  el SQL cambia el init y el owner de lic_info. BITSELL verifica cada código con el init y el owner que
+                  estén en lic_info en ese momento:
+                </p>
+                <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                  <li>
+                    Si ejecuta el SQL y luego pega el código directo, BITSELL responde «La clave de licencia no es válida
+                    para este negocio. No se modificó la licencia actual.» porque el init ya cambió.
+                  </li>
+                  <li>
+                    Con la licencia vencida (o vencida hoy) BITSELL cierra la sesión y la pantalla de licencia del login
+                    usa un token temporal: si aparece «La sesión ha expirado. Recarga la página e inténtalo de nuevo.»,
+                    recargue la página de BITSELL antes de pegar el código o, mejor, aplique el SQL y vuelva a iniciar
+                    sesión.
+                  </li>
+                </ul>
+              </div>
             </div>
-            <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
-              {bitsellUpdateCode.code}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Péguelo en la opción <span className="font-medium text-foreground">Actualizar licencia</span> del
-              sistema BITSELL. BITSELL comprueba{" "}
+
+            <div className="space-y-4 rounded-md border border-primary/40 bg-background/70 p-4">
+              <div className="space-y-1">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Database className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Camino 1 · Con SQL
+                  <span className="rounded-full border border-primary/40 px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wide text-primary">
+                    Recomendado con licencia vencida
+                  </span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Aplica exactamente los datos introducidos (ID {license.licenseId}, fecha {license.activationDate},
+                  propietario {license.ownerName}
+                  {isInfinite ? ", tiempo infinito" : `, ${license.validityDays.toLocaleString("es-ES")} días`}).
+                </p>
+              </div>
+              <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+                <li>Ejecute el SQL de abajo en la base de datos bd_pos.</li>
+                <li>Recargue BITSELL e inicie sesión de nuevo: la licencia ya queda activa con estos datos.</li>
+                <li>
+                  Si BITSELL todavía muestra «Actualizar licencia» (por ejemplo, en la pantalla de licencia vencida),
+                  pegue únicamente el código posterior al SQL. No use el código directo después del SQL.
+                </li>
+              </ol>
+
+              {bitsellUpdateCodeAfterSql && (
+                <UpdateCodeBlock
+                  id="license-bitsell-after-sql-title"
+                  heading="Código válido solo después del SQL"
+                  code={bitsellUpdateCodeAfterSql}
+                >
+                  <p>
+                    Firma el init{" "}
+                    <span className="font-mono text-foreground">{bitsellUpdateCodeAfterSql.activationDate}</span>,{" "}
+                    {bitsellUpdateCodeAfterSql.validityDays.toLocaleString("es-ES")} días y el propietario{" "}
+                    <span className="font-medium text-foreground">{bitsellUpdateCodeAfterSql.ownerName}</span>. BITSELL
+                    solo lo acepta cuando lic_info ya contiene esos datos, es decir, después de ejecutar el SQL.
+                  </p>
+                </UpdateCodeBlock>
+              )}
+
+              <SqlBlock license={license} />
+            </div>
+
+            <div className="space-y-4 rounded-md border border-border bg-background/70 p-4">
+              <div className="space-y-1">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Camino 2 · Sin ejecutar SQL
+                  <span className="rounded-full border border-border px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wide text-muted-foreground">
+                    Conserva init, owner e ID instalados
+                  </span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Sirve solo si NO aplica el SQL. BITSELL conserva la fecha de activación, el propietario y el ID
+                  instalados y solo actualiza días y firma; el vencimiento coincide con el de la licencia nueva.
+                </p>
+              </div>
+
+              <UpdateCodeBlock
+                id="license-bitsell-title"
+                heading="Código directo para «Actualizar licencia»"
+                code={bitsellUpdateCode}
+              >
+                <p>
+                  Péguelo en «Actualizar licencia» de BITSELL. Comprueba{" "}
+                  <span className="font-mono text-foreground">
+                    password_verify(init + &apos;-&apos; + días + &apos;-&apos; + owner)
+                  </span>{" "}
+                  contra la lic_info instalada: firma el init{" "}
+                  <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span>,{" "}
+                  {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha y el
+                  propietario <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> (vence
+                  el {bitsellUpdateCode.expirationDate}).
+                </p>
+                <p className="flex items-start gap-1.5 rounded border border-destructive/40 bg-destructive/10 p-2 text-foreground">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
+                  <span>
+                    No lo use si ya ejecutó el SQL: BITSELL respondería «La clave de licencia no es válida para este
+                    negocio». Tampoco pegue la clave de 5 partes en «Actualizar licencia».
+                  </span>
+                </p>
+                <p>
+                  Si la licencia instalada está vencida o vence hoy, recargue primero la página de BITSELL para renovar
+                  el token de la pantalla de licencia; si aparece «La sesión ha expirado. Recarga la página e inténtalo de
+                  nuevo.», recargue y repita.
+                </p>
+              </UpdateCodeBlock>
+            </div>
+          </div>
+        )}
+
+        {!hasTwoPaths && bitsellUpdateCode && (
+          <UpdateCodeBlock
+            id="license-bitsell-title"
+            heading="Código para «Actualizar licencia» (BITSELL)"
+            code={bitsellUpdateCode}
+          >
+            <p>
+              Péguelo en la opción <span className="font-medium text-foreground">Actualizar licencia</span> del sistema
+              BITSELL. BITSELL comprueba{" "}
               <span className="font-mono text-foreground">password_verify(init + &apos;-&apos; + días + &apos;-&apos; + owner)</span>{" "}
               contra su lic_info instalada: este código firma el init{" "}
               <span className="font-mono text-foreground">{bitsellUpdateCode.activationDate}</span>,{" "}
               {bitsellUpdateCode.validityDays.toLocaleString("es-ES")} días totales desde esa fecha y el propietario{" "}
               <span className="font-medium text-foreground">{bitsellUpdateCode.ownerName}</span> (vence el{" "}
               {bitsellUpdateCode.expirationDate}), así que la actualización se aplica sin error.
-              {afterSqlMatchesDirect && " Sirve igualmente después de aplicar el SQL."}
-              {directKeepsInstalled &&
-                ` Conserva la fecha de activación, el propietario y el ID instalados (BITSELL solo guarda qty y string); para aplicar la fecha ${license.activationDate} y el propietario ${license.ownerName}, ejecute el SQL.`}
+              {afterSqlMatchesDirect &&
+                " Sirve igualmente después de aplicar el SQL, porque la licencia instalada ya tiene la misma fecha de activación y el mismo propietario que la nueva."}
             </p>
-          </section>
+            <p>
+              No pegue la clave UPLINK de 5 partes en «Actualizar licencia»: BITSELL espera solo{" "}
+              <span className="font-mono text-foreground">hash@días</span>. Si la licencia instalada está vencida o vence
+              hoy, BITSELL cierra la sesión: recargue su página antes de pegar el código y, si aparece «La sesión ha
+              expirado. Recarga la página e inténtalo de nuevo.», recargue y repita.
+            </p>
+          </UpdateCodeBlock>
         )}
 
-        {bitsellUpdateCodeAfterSql && !afterSqlMatchesDirect && (
-          <section className="space-y-3" aria-labelledby="license-bitsell-after-sql-title">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3
-                id="license-bitsell-after-sql-title"
-                className="flex items-center gap-2 font-semibold text-foreground"
-              >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                {bitsellUpdateCode
-                  ? "Código para «Actualizar licencia» tras aplicar el SQL"
-                  : "Código para «Actualizar licencia» (solo después del SQL)"}
-              </h3>
-              <CopyButton value={bitsellUpdateCodeAfterSql.code} label="Copiar código" />
-            </div>
-            <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
-              {bitsellUpdateCodeAfterSql.code}
-            </p>
-            <p className="text-xs text-muted-foreground">
+        {!hasTwoPaths && bitsellUpdateCodeAfterSql && !afterSqlMatchesDirect && (
+          <UpdateCodeBlock
+            id="license-bitsell-after-sql-title"
+            heading={
+              bitsellUpdateCode
+                ? "Código para «Actualizar licencia» tras aplicar el SQL"
+                : "Código para «Actualizar licencia» (solo después del SQL)"
+            }
+            code={bitsellUpdateCodeAfterSql}
+          >
+            <p>
               Firma el init <span className="font-mono text-foreground">{bitsellUpdateCodeAfterSql.activationDate}</span>,{" "}
               {bitsellUpdateCodeAfterSql.validityDays.toLocaleString("es-ES")} días y el propietario{" "}
-              <span className="font-medium text-foreground">{bitsellUpdateCodeAfterSql.ownerName}</span>. BITSELL
-              solo lo acepta cuando lic_info ya contiene esos datos, es decir, después de ejecutar el SQL de abajo.
+              <span className="font-medium text-foreground">{bitsellUpdateCodeAfterSql.ownerName}</span>. BITSELL solo
+              lo acepta cuando lic_info ya contiene esos datos, es decir, después de ejecutar el SQL de abajo.
               {!bitsellUpdateCode &&
                 " Si va a actualizar sin ejecutar el SQL, indique la fecha de activación y el propietario instalados para obtener el código directo."}
             </p>
-          </section>
+          </UpdateCodeBlock>
         )}
 
         {directUpdateIssue && (
@@ -145,12 +302,14 @@ export function GeneratedLicenseResult({
             className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground"
             role="status"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
             <p>
               <span className="font-semibold">Código directo no disponible.</span> {directUpdateIssue}
             </p>
           </div>
         )}
+
+        {!hasTwoPaths && <SqlBlock license={license} />}
 
         <section className="space-y-3" aria-labelledby="license-key-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -165,7 +324,9 @@ export function GeneratedLicenseResult({
           </p>
           <p className="text-xs text-muted-foreground">
             Formato de 5 partes: hash@id@fecha@días@propietario. Úsela en la activación manual del instalador, no en
-            «Actualizar licencia», que espera el código de dos partes.
+            «Actualizar licencia», que espera el código de dos partes <span className="font-mono">hash@días</span>: si
+            pega esta clave en «Actualizar licencia», BITSELL la rechaza con «La clave de licencia no es válida para este
+            negocio».
           </p>
         </section>
 
@@ -176,7 +337,7 @@ export function GeneratedLicenseResult({
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
           <p>
             <span className="font-semibold">Verificada.</span> {verification.message}
-            {verification.isPending && " (todavía no activa)"}.
+            {verification.isPending && " (todavía no activa)."}
           </p>
         </div>
 
@@ -217,23 +378,6 @@ export function GeneratedLicenseResult({
         </dl>
 
         <Separator />
-
-        <section className="space-y-3" aria-labelledby="license-sql-title">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="license-sql-title" className="flex items-center gap-2 font-semibold text-foreground">
-              <Database className="h-4 w-4" aria-hidden="true" />
-              SQL para lic_info y lic_code
-            </h3>
-            <CopyButton value={license.sqlStatement} label="Copiar SQL" />
-          </div>
-          <pre className="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs leading-relaxed text-foreground">
-            {license.sqlStatement}
-          </pre>
-          <p className="text-xs text-muted-foreground">
-            Sustituye la licencia existente: actualiza la fila id 1 de lic_info (init, qty, owner, string, license_id)
-            y la fila id 1 de lic_code (code). Si las filas no existen, las crea.
-          </p>
-        </section>
       </CardContent>
     </Card>
   )

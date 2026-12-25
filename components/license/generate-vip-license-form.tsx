@@ -84,11 +84,14 @@ export function GenerateVipLicenseForm() {
 
   const installedStart = parseLocalDate(values.currentActivationDate)
   const targetExpiration = expirationDate ? parseLocalDate(expirationDate) : null
+  const todayStart = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : null
   const directDaysPreview = isInfinite
     ? VIP_INFINITE_DAYS
     : installedStart && targetExpiration
       ? daysBetween(installedStart, targetExpiration)
       : null
+  // Después de aplicar el código directo, BITSELL calcula los días restantes desde el init instalado.
+  const directRemainingAfter = todayStart && targetExpiration ? daysBetween(todayStart, targetExpiration) : null
   const installedDiffers = Boolean(
     values.currentActivationDate &&
       values.currentOwnerName.trim() &&
@@ -320,21 +323,61 @@ export function GenerateVipLicenseForm() {
                 updateField("currentOwnerName", value)
                 setFieldErrors((current) => ({ ...current, currentOwnerName: undefined }))
               }}
+              onParsed={(parsed) => {
+                setValues((current) => ({
+                  ...current,
+                  ownerName: current.ownerName.trim() ? current.ownerName : parsed.ownerName,
+                }))
+                setFieldErrors((current) => ({ ...current, ownerName: undefined }))
+              }}
               errors={{
                 activationDate: fieldErrors.currentActivationDate,
                 ownerName: fieldErrors.currentOwnerName,
               }}
               title="Licencia instalada actualmente en el negocio (lic_info)"
-              description="BITSELL verifica «Actualizar licencia» con password_verify(init + '-' + días + '-' + owner) usando la lic_info que ya está instalada. Copie el init y el owner de la fila id 1 del negocio, o pegue su clave actual o su SQL para autocompletarlos: con esos datos el código generado sobrescribe la licencia sin el error «no es válida para este negocio»."
+              description="BITSELL verifica «Actualizar licencia» con password_verify(init + '-' + días + '-' + owner) usando la lic_info que ya está instalada. Copie el init y el owner exactos de la fila id 1 del negocio, o pegue su clave/SQL para autocompletarlos y comprobar su firma: con esos datos el código directo se acepta sin el error «no es válida para este negocio»."
             />
 
             {installedDiffers && (
-              <p className="text-xs text-muted-foreground">
-                El código directo conserva la fecha de activación, el propietario y el ID instalados; solo actualiza los
-                días y la firma, con el mismo vencimiento que la licencia VIP. Para aplicar también el propietario, la
-                fecha o el ID nuevos, ejecute el SQL generado.
+              <div className="space-y-1 rounded-md border border-border bg-background/60 p-3 text-xs text-muted-foreground">
+                <p>
+                  La fecha de activación o el propietario instalados son distintos de los de la licencia nueva. El
+                  resultado mostrará dos caminos y debe usar solo uno:
+                </p>
+                <p>
+                  <span className="font-medium text-foreground">Con SQL:</span> reemplaza lic_info y lic_code con los
+                  datos nuevos; después del SQL solo sirve el código posterior al SQL (o no hace falta código si
+                  recarga BITSELL e inicia sesión).
+                </p>
+                <p>
+                  <span className="font-medium text-foreground">Sin SQL:</span> el código directo conserva la fecha, el
+                  propietario y el ID instalados y solo actualiza días y firma, con el mismo vencimiento que la
+                  licencia VIP. Si ejecuta el SQL, ya no use el código directo.
+                </p>
+              </div>
+            )}
+
+            {!isInfinite && directDaysPreview !== null && directDaysPreview < 1 && (
+              <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-foreground" role="status">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                El vencimiento calculado no es posterior a la fecha de activación instalada: el código directo no se
+                podrá generar. Use una fecha de activación o días que venzan después del init instalado, o aplique el
+                SQL.
               </p>
             )}
+
+            {!isInfinite &&
+              directDaysPreview !== null &&
+              directDaysPreview >= 1 &&
+              directRemainingAfter !== null &&
+              directRemainingAfter < 1 && (
+                <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-foreground" role="status">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                  El vencimiento es hoy y BITSELL considera vencida una licencia con 0 días restantes: el código directo
+                  se rechazaría o dejaría la licencia vencida al instante. Elija un vencimiento posterior a hoy o
+                  aplique el SQL.
+                </p>
+              )}
 
             <section className="vip-console" aria-label="Vista previa de la licencia VIP">
               <p className="vip-console-prompt">
@@ -442,7 +485,7 @@ export function GenerateVipLicenseForm() {
         <GeneratedLicenseResult
           license={generatedLicense}
           title="Licencia VIP generada"
-          description="Clave VIP verificada. El código directo sobrescribe la licencia instalada desde «Actualizar licencia» de BITSELL y el SQL sustituye lic_info y lic_code por los datos nuevos."
+          description="Clave VIP verificada. Aplique un solo camino: con SQL (recomendado si la licencia está vencida) recargue BITSELL e inicie sesión de nuevo; sin SQL use el código directo en «Actualizar licencia». No mezcle ambos."
         />
       )}
     </div>
