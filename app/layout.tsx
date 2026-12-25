@@ -5,6 +5,9 @@ import { MatrixRain } from '@/components/matrix-rain'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { ManifestoToggle } from '@/components/manifesto-toggle'
 import { ManifestoBroadcast } from '@/components/manifesto-broadcast'
+import { BootSequence } from '@/components/hacker/boot-sequence'
+import { BreachFx } from '@/components/hacker/breach-fx'
+import { HudFrame } from '@/components/hacker/hud-frame'
 import './globals.css'
 
 const shareTechMono = Share_Tech_Mono({
@@ -30,10 +33,13 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
           <MatrixRain />
+          <HudFrame />
           <div className="relative z-10">{children}</div>
           <ThemeToggle />
           <ManifestoToggle />
           <ManifestoBroadcast />
+          <BreachFx />
+          <BootSequence />
         </ThemeProvider>
       </body>
     </html>

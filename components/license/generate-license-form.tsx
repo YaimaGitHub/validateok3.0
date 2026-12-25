@@ -23,6 +23,7 @@ import {
   type GeneratedLicense,
   type RenewalMode,
 } from "@/lib/license-types"
+import { BREACH_LABELS, triggerBreach } from "@/lib/hacker-fx"
 
 interface GenerateFormValues {
   licenseId: string
@@ -156,6 +157,7 @@ export function GenerateLicenseForm() {
       }
 
       setGeneratedLicense(data as GeneratedLicense)
+      triggerBreach(BREACH_LABELS.forged)
     } catch {
       setRequestError("No se pudo conectar con el servidor de licencias")
     } finally {

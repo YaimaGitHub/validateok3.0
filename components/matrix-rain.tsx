@@ -4,8 +4,30 @@ import { useEffect, useRef } from "react"
 
 const GLYPHS = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ<>/{}[];=+$#@%"
 const FONT_SIZE = 16
+const TICK_MS = 56
 
-/** Lluvia de caracteres estilo Matrix, tenue y detrás del contenido. Se detiene con "reducir movimiento" o pestaña oculta. */
+interface Column {
+  y: number
+  speed: number
+  depth: number
+  burst: number
+}
+
+function createColumn(): Column {
+  return {
+    y: Math.random() * -40,
+    speed: 0.45 + Math.random() * 1.1,
+    depth: Math.random(),
+    burst: 0,
+  }
+}
+
+const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+
+/**
+ * Lluvia de caracteres estilo Matrix con columnas de distinta profundidad, cabezas brillantes
+ * y ráfagas ocasionales. Se detiene con "reducir movimiento" o con la pestaña oculta.
+ */
 export function MatrixRain() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -15,44 +37,76 @@ export function MatrixRain() {
     if (!canvas || !context) return
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
-    let columns = 0
-    let drops: number[] = []
+    let columns: Column[] = []
+    let width = 0
+    let height = 0
     let frame = 0
     let lastTick = 0
 
     const resize = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = window.innerWidth * ratio
-      canvas.height = window.innerHeight * ratio
+      width = window.innerWidth
+      height = window.innerHeight
+      canvas.width = width * ratio
+      canvas.height = height * ratio
       context.setTransform(ratio, 0, 0, ratio, 0, 0)
-      columns = Math.ceil(window.innerWidth / FONT_SIZE)
-      drops = Array.from({ length: columns }, () => Math.random() * -50)
+      context.clearRect(0, 0, width, height)
+      columns = Array.from({ length: Math.ceil(width / FONT_SIZE) }, createColumn)
     }
 
-    const readColor = () => {
-      const isDark = document.documentElement.classList.contains("dark")
-      return isDark ? "rgba(0, 255, 156," : "rgba(10, 110, 60,"
+    const palette = () => {
+      const dark = document.documentElement.classList.contains("dark")
+      return dark
+        ? { fade: "rgba(3, 10, 6, 0.12)", base: "0, 255, 156", alt: "0, 229, 255", hot: "255, 46, 77", head: "214, 255, 236" }
+        : { fade: "rgba(238, 246, 240, 0.14)", base: "10, 110, 60", alt: "0, 112, 140", hot: "190, 20, 48", head: "12, 72, 44" }
     }
 
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw)
-      if (time - lastTick < 60 || document.hidden) return
+      if (time - lastTick < TICK_MS || document.hidden) return
       lastTick = time
 
-      const isDark = document.documentElement.classList.contains("dark")
-      context.fillStyle = isDark ? "rgba(3, 10, 6, 0.12)" : "rgba(240, 247, 242, 0.14)"
-      context.fillRect(0, 0, window.innerWidth, window.innerHeight)
+      const { fade, base, alt, hot, head } = palette()
+      context.fillStyle = fade
+      context.fillRect(0, 0, width, height)
       context.font = `${FONT_SIZE}px monospace`
-      const color = readColor()
+      context.textBaseline = "top"
 
-      for (let i = 0; i < columns; i++) {
-        const glyph = GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+      for (let i = 0; i < columns.length; i++) {
+        const column = columns[i]
         const x = i * FONT_SIZE
-        const y = drops[i] * FONT_SIZE
-        context.fillStyle = `${color} ${drops[i] % 7 < 1 ? 0.95 : 0.55})`
-        context.fillText(glyph, x, y)
-        if (y > window.innerHeight && Math.random() > 0.975) drops[i] = 0
-        drops[i] += 1
+
+        column.y += column.speed
+        if (column.burst > 0) {
+          column.y += 2
+          column.burst -= 1
+        }
+
+        const y = column.y * FONT_SIZE
+
+        // Estela inmediata encima de la cabeza: refuerza la cola que deja el desvanecido.
+        if (column.y > 1) {
+          context.fillStyle = `rgba(${base}, ${0.08 + column.depth * 0.14})`
+          context.fillText(randomGlyph(), x, y - FONT_SIZE)
+        }
+
+        if (column.burst > 0) {
+          context.fillStyle = `rgba(${hot}, 0.82)`
+        } else if (column.depth > 0.86 && Math.random() > 0.5) {
+          context.fillStyle = `rgba(${alt}, 0.78)`
+        } else if (Math.random() > 0.12) {
+          context.fillStyle = `rgba(${head}, ${0.42 + column.depth * 0.5})`
+        } else {
+          context.fillStyle = `rgba(${base}, ${0.3 + column.depth * 0.35})`
+        }
+        context.fillText(randomGlyph(), x, y)
+
+        if (Math.random() > 0.992) column.burst = 4 + Math.floor(Math.random() * 6)
+
+        if (y > height && Math.random() > 0.976) {
+          columns[i] = createColumn()
+          columns[i].y = Math.random() * -18
+        }
       }
     }
 
@@ -70,7 +124,7 @@ export function MatrixRain() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-0 h-full w-full opacity-[0.22] dark:opacity-[0.38]"
+      className="pointer-events-none fixed inset-0 -z-0 h-full w-full opacity-25 dark:opacity-40"
     />
   )
 }

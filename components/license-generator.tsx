@@ -1,6 +1,7 @@
 import { CheckCircle2, Crown, Database, Key, Lock, LogOut } from "lucide-react"
 import { logoutAction } from "@/lib/access-actions"
 import { BrandMark } from "@/components/brand-mark"
+import { HudTicker } from "@/components/hacker/hud-ticker"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GenerateLicenseForm } from "@/components/license/generate-license-form"
@@ -14,7 +15,8 @@ export default function LicenseGenerator() {
   return (
     <div className="min-h-screen bg-console">
       <header className="sticky top-0 z-10 border-b border-border/70 surface-glass header-scan">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-5 md:px-8">
+        <HudTicker />
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 pb-5 pt-4 md:px-8">
           <div className="flex min-w-0 items-center gap-4">
             <BrandMark className="h-12 w-12" />
             <div className="min-w-0">

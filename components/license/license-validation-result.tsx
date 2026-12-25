@@ -2,6 +2,7 @@ import { AlertCircle, CheckCircle2, Clock, type LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { HackerFx } from "@/components/license/hacker-fx"
 import type { ValidationResult } from "@/lib/license-types"
 
 type LicenseStatus = "active" | "pending" | "expired" | "invalid"
@@ -101,7 +102,8 @@ export function LicenseValidationResult({ result }: LicenseValidationResultProps
   }
 
   return (
-    <Card className={`surface-elevated ${style.cardClassName}`}>
+    <Card className={`reveal-result surface-elevated ${style.cardClassName}`} data-status={status}>
+      <HackerFx />
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
         <CardTitle className="flex items-center gap-2">
           <StatusIcon className={`h-5 w-5 ${style.iconClassName}`} aria-hidden="true" />

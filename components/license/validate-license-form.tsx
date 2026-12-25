@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
+import { triggerValidationBreach } from "@/lib/hacker-fx"
 import type { ValidationResult } from "@/lib/license-types"
 
 export function ValidateLicenseForm() {
@@ -34,12 +35,16 @@ export function ValidateLicenseForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ licenseKey: trimmedKey }),
       })
-      setValidationResult((await response.json()) as ValidationResult)
+      const result = (await response.json()) as ValidationResult
+      setValidationResult(result)
+      triggerValidationBreach(result)
     } catch {
-      setValidationResult({
+      const failure: ValidationResult = {
         isValid: false,
         message: "No se pudo conectar con el servidor de licencias",
-      })
+      }
+      setValidationResult(failure)
+      triggerValidationBreach(failure)
     } finally {
       setIsValidating(false)
     }

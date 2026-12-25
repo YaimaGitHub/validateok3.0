@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* Efectos hacker élite: marco HUD, arranque, intrusión y texto descifrado */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -49,6 +50,7 @@
   --santa-hat-end: oklch(0.46 0.19 22);
   --santa-fur: oklch(0.95 0.01 185);
   --santa-glow: oklch(0.6 0.22 25 / 0.4);
+  --crt-vignette: oklch(0.2 0.02 160 / 0.16);
 }
 
 .dark {
@@ -95,6 +97,7 @@
   --santa-hat-end: oklch(0.56 0.22 22);
   --santa-fur: oklch(0.98 0.005 185);
   --santa-glow: oklch(0.7 0.19 25 / 0.6);
+  --crt-vignette: oklch(0 0 0 / 0.55);
 }
 
 @theme inline {
@@ -418,9 +421,32 @@ label {
 }
 
 @keyframes reveal-result {
-  from { opacity: 0; transform: translateY(8px); filter: blur(4px); box-shadow: 0 0 0 0 transparent; }
-  60% { box-shadow: 0 0 40px 0 color-mix(in oklab, var(--neon) 55%, transparent); }
-  to { opacity: 1; transform: none; filter: none; }
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    filter: blur(5px) brightness(2);
+    clip-path: inset(0 0 100% 0);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0) brightness(1.15) drop-shadow(-3px 0 0 var(--neon-2));
+    clip-path: inset(0 0 0 0);
+  }
+  55% {
+    transform: translateX(2px);
+    filter: drop-shadow(2px 0 0 var(--destructive));
+  }
+  60% {
+    box-shadow: 0 0 44px 0 color-mix(in oklab, var(--neon) 55%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    clip-path: inset(0 0 0 0);
+  }
 }
 
 pre,
@@ -1187,19 +1213,30 @@ code {
   50% { opacity: 1; transform: scaleX(1); }
 }
 
-/* Entrada de contenido al cambiar de pestaña */
+/* Entrada de contenido al cambiar de pestaña: cambio de canal CRT */
 .tab-enter {
-  animation: tab-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center top;
+  animation: tab-enter 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes tab-enter {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(10px);
-    filter: blur(4px);
-    clip-path: inset(0 0 100% 0);
+    transform: scaleY(0.55) translateX(-6px);
+    filter: brightness(2.2) saturate(0);
+    clip-path: inset(46% 0 46% 0);
   }
-  to {
+  35% {
+    opacity: 1;
+    transform: scaleY(1.015) translateX(3px);
+    filter: brightness(1.18) drop-shadow(-2px 0 0 var(--neon-2));
+    clip-path: inset(0 0 0 0);
+  }
+  55% {
+    transform: translateX(-2px);
+    filter: brightness(1.05) drop-shadow(2px 0 0 var(--destructive));
+  }
+  100% {
     opacity: 1;
     transform: none;
     filter: none;
@@ -1392,6 +1429,521 @@ code {
   }
 
   .hacker-chip {
+    transition: none;
+  }
+}
+
+/* ---------- Efectos hacker élite ---------- */
+
+/* Marco HUD: esquinas de consola, viñeta CRT y barrido vertical */
+.hud-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hud-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 52%, var(--crt-vignette) 100%);
+}
+
+.hud-roll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -30vh;
+  height: 30vh;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--neon) 4%, transparent) 55%,
+    color-mix(in oklab, var(--neon) 9%, transparent) 80%,
+    transparent
+  );
+  animation: hud-roll 10s linear infinite;
+}
+
+@keyframes hud-roll {
+  from { transform: translateY(0); }
+  to { transform: translateY(150vh); }
+}
+
+.hud-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid color-mix(in oklab, var(--neon) 62%, transparent);
+  filter: drop-shadow(0 0 5px color-mix(in oklab, var(--neon) 60%, transparent));
+  animation: hud-corner-pulse 4.8s ease-in-out infinite;
+}
+
+.hud-corner-tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+.hud-corner-tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; animation-delay: 0.4s; }
+.hud-corner-bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; animation-delay: 0.8s; }
+.hud-corner-br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; animation-delay: 1.2s; }
+
+@keyframes hud-corner-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.95; }
+}
+
+.hud-tag {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  display: none;
+  transform: translateY(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font-family: var(--font-hacker);
+  font-size: 0.56rem;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  opacity: 0.6;
+}
+
+.hud-tag::before {
+  content: "▮ ";
+  color: var(--primary);
+  animation: cursor-blink 1.1s steps(1) infinite;
+}
+
+@media (min-width: 1280px) {
+  .hud-tag { display: block; }
+}
+
+/* Tira de estado de la cabecera */
+.hud-ticker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px dashed color-mix(in oklab, var(--neon) 18%, transparent);
+  font-family: var(--font-hacker);
+  font-size: 0.58rem;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--muted-foreground);
+}
+
+.hud-ticker-rec {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--destructive);
+}
+
+.hud-ticker-rec::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: status-blink 1.6s steps(1) infinite;
+}
+
+.hud-ticker-path {
+  flex: none;
+  color: color-mix(in oklab, var(--primary) 82%, var(--foreground));
+}
+
+.hud-ticker-hex {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in oklab, var(--neon) 55%, var(--muted-foreground));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 86%, transparent);
+}
+
+.hud-ticker-clock {
+  flex: none;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .hud-ticker-path { display: none; }
+}
+
+/* Secuencia de arranque */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  overflow: hidden;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse at 50% 42%, color-mix(in oklab, var(--neon) 12%, transparent), transparent 64%),
+    var(--background);
+  animation: boot-in 160ms ease-out both;
+}
+
+.boot-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 2px,
+    oklch(0 0 0 / 0.16) 3px
+  );
+  opacity: 0.35;
+}
+
+.boot-screen::after {
+  content: "";
+  position: absolute;
+  inset: -20% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 44%,
+    color-mix(in oklab, var(--neon) 10%, transparent) 50%,
+    transparent 56%
+  );
+  animation: boot-scan 1.1s linear infinite;
+}
+
+.boot-screen[data-phase="leaving"] {
+  pointer-events: none;
+  animation: boot-out 360ms ease-in both;
+}
+
+.boot-frame {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 34rem);
+  font-family: var(--font-hacker);
+}
+
+.boot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px dashed color-mix(in oklab, var(--neon) 35%, transparent);
+  font-size: 0.62rem;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--primary);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--neon) 55%, transparent);
+}
+
+.boot-log {
+  display: grid;
+  gap: 0.4rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+.boot-log li {
+  display: flex;
+  gap: 0.6rem;
+  animation: boot-line 130ms ease-out both;
+}
+
+.boot-tag {
+  flex: none;
+  color: var(--primary);
+  text-shadow: 0 0 10px color-mix(in oklab, var(--neon) 60%, transparent);
+}
+
+.boot-log li:last-child .boot-line::after {
+  content: "▌";
+  margin-left: 0.4ch;
+  color: var(--primary);
+  animation: cursor-blink 0.7s steps(1) infinite;
+}
+
+.boot-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+  font-size: 0.6rem;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+.boot-meter-track {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--neon) 14%, transparent);
+}
+
+.boot-meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-2), var(--primary));
+  box-shadow: 0 0 12px var(--neon);
+  transform-origin: left center;
+  animation: boot-meter 1s linear both;
+}
+
+.boot-grant {
+  margin: 1.2rem 0 0;
+  font-size: clamp(1.35rem, 5vw, 2.3rem);
+  line-height: 1.1;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--primary);
+  text-shadow:
+    0 0 24px color-mix(in oklab, var(--neon) 70%, transparent),
+    2px 0 0 color-mix(in oklab, var(--neon-2) 70%, transparent);
+  animation: boot-grant 420ms steps(2, end) both;
+}
+
+.boot-skip {
+  margin: 0.9rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+
+@keyframes boot-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes boot-out {
+  to { opacity: 0; filter: brightness(1.8); }
+}
+
+@keyframes boot-line {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes boot-meter {
+  from { transform: scaleX(0.03); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes boot-scan {
+  from { transform: translateY(-60%); }
+  to { transform: translateY(60%); }
+}
+
+@keyframes boot-grant {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.15);
+    filter: brightness(3);
+    clip-path: inset(45% 0 45% 0);
+  }
+  30% {
+    opacity: 1;
+    transform: scaleY(1.06) translateX(3px);
+    filter: brightness(1.25);
+    clip-path: inset(0 0 0 0);
+  }
+  45% {
+    transform: translateX(-4px) skewX(-3deg);
+    filter: drop-shadow(3px 0 0 var(--neon-2));
+  }
+  60% {
+    transform: translateX(2px) skewX(2deg);
+    filter: drop-shadow(-2px 0 0 var(--destructive));
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Destello de intrusión */
+.breach-fx {
+  --breach: var(--neon);
+  --breach-2: var(--neon-2);
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+  animation: breach-out 1.1s steps(1, end) both;
+}
+
+.breach-fx[data-tone="denied"] {
+  --breach: var(--destructive);
+  --breach-2: var(--warning);
+}
+
+.breach-fx[data-tone="alert"] {
+  --breach: var(--warning);
+  --breach-2: var(--primary);
+}
+
+.breach-flash {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--breach) 14%, transparent);
+  animation: breach-flash 0.55s ease-out both;
+}
+
+.breach-edge {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 140px 10px color-mix(in oklab, var(--breach) 45%, transparent);
+  animation: breach-flash 0.75s ease-out both;
+}
+
+.breach-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--breach) 20%,
+    var(--breach-2) 50%,
+    var(--breach) 80%,
+    transparent
+  );
+  box-shadow: 0 0 16px var(--breach);
+  animation: breach-sweep 0.5s steps(5, end) both;
+}
+
+.breach-bar-a { top: 16%; }
+.breach-bar-b { top: 51%; height: 3px; animation-delay: 0.05s; }
+.breach-bar-c { top: 84%; height: 1px; animation-delay: 0.1s; }
+
+.breach-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  font-family: var(--font-hacker);
+  font-size: clamp(1.2rem, 4.4vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: 0.26em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--breach);
+  text-shadow:
+    0 0 22px color-mix(in oklab, var(--breach) 80%, transparent),
+    2px 0 0 color-mix(in oklab, var(--breach-2) 85%, transparent);
+  animation: breach-label 1.05s steps(1, end) both;
+}
+
+@keyframes breach-out {
+  0%, 86% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes breach-flash {
+  0% { opacity: 1; }
+  35% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+@keyframes breach-sweep {
+  0% { opacity: 0; transform: translateX(-100%) scaleY(1); }
+  20% { opacity: 1; }
+  45% { transform: translateX(0) scaleY(1.8); }
+  70% { transform: translateX(4%) scaleY(0.7); opacity: 1; }
+  100% { transform: translateX(100%) scaleY(1); opacity: 0; }
+}
+
+@keyframes breach-label {
+  0% { opacity: 0; transform: scaleY(0.15) translateX(-8px); filter: brightness(3); }
+  7% { opacity: 1; transform: scaleY(1.04) translateX(0); filter: brightness(1.3); }
+  11% { transform: translateX(-7px) skewX(-5deg); }
+  15% { transform: translateX(5px) skewX(4deg); }
+  19% { transform: translateX(-2px) skewX(-1deg); filter: none; }
+  23%, 82% { opacity: 1; transform: none; filter: none; }
+  88%, 100% { opacity: 0; }
+}
+
+/* Texto descifrado */
+[data-scrambling="true"] {
+  color: var(--primary);
+  text-shadow: 0 0 14px color-mix(in oklab, var(--neon) 60%, transparent);
+}
+
+/* Realces sobre la interfaz existente */
+[data-slot="card"]::before,
+[data-slot="card"]::after {
+  transition: opacity 0.3s ease, transform 0.3s ease, filter 0.3s ease;
+}
+
+[data-slot="card"]:hover::before {
+  opacity: 1;
+  transform: translate(-2px, -2px);
+}
+
+[data-slot="card"]:hover::after {
+  opacity: 1;
+  transform: translate(2px, 2px);
+}
+
+[data-slot="card"]:hover [data-slot="card-title"]::after {
+  content: "_";
+  margin-left: 0.2ch;
+  color: var(--neon);
+  animation: cursor-blink 0.9s steps(1) infinite;
+}
+
+[data-slot="button"]:active:not(:disabled) {
+  filter: brightness(1.12) saturate(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-roll,
+  .hud-corner,
+  .hud-tag::before,
+  .hud-ticker-rec::before,
+  .boot-screen,
+  .boot-screen::after,
+  .boot-log li,
+  .boot-log li:last-child .boot-line::after,
+  .boot-meter-fill,
+  .boot-grant,
+  .breach-fx,
+  .breach-fx *,
+  [data-scrambling="true"],
+  [data-slot="card"]:hover [data-slot="card-title"]::after {
+    animation: none;
+  }
+
+  [data-slot="card"]::before,
+  [data-slot="card"]::after {
     transition: none;
   }
 }

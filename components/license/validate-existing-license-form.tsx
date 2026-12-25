@@ -27,6 +27,7 @@ import {
   type ParsedLicenseKey,
   type ValidationResult,
 } from "@/lib/license-types"
+import { BREACH_LABELS, triggerBreach, triggerValidationBreach } from "@/lib/hacker-fx"
 
 interface ExistingLicenseValues {
   hashString: string
@@ -150,12 +151,16 @@ export function ValidateExistingLicenseForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
       })
-      setValidationResult((await response.json()) as ValidationResult)
+      const result = (await response.json()) as ValidationResult
+      setValidationResult(result)
+      triggerValidationBreach(result)
     } catch {
-      setValidationResult({
+      const failure: ValidationResult = {
         isValid: false,
         message: "No se pudo conectar con el servidor de licencias",
-      })
+      }
+      setValidationResult(failure)
+      triggerValidationBreach(failure)
     } finally {
       setIsValidating(false)
     }
@@ -206,6 +211,7 @@ export function ValidateExistingLicenseForm() {
       }
 
       setReissueResult(data as GeneratedLicense)
+      triggerBreach(BREACH_LABELS.reissued)
     } catch {
       setReissueResult(null)
       setReissueError("No se pudo conectar con el servidor de licencias")

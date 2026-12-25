@@ -13,6 +13,7 @@ import {
   masterPasswordInputSchema,
   type MasterPasswordHashResponse,
 } from "@/lib/master-password-types"
+import { BREACH_LABELS, triggerBreach } from "@/lib/hacker-fx"
 
 export function MasterPasswordHashForm() {
   const [password, setPassword] = useState("")
@@ -51,6 +52,7 @@ export function MasterPasswordHashForm() {
       }
 
       setGeneratedHash((data as MasterPasswordHashResponse).hash)
+      triggerBreach(BREACH_LABELS.hashed)
     } catch {
       setRequestError("No se pudo conectar con el servidor de licencias")
     } finally {

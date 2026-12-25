@@ -37,6 +37,7 @@ import {
   resolveVipPresetDays,
   type GeneratedLicense,
 } from "@/lib/license-types"
+import { BREACH_LABELS, triggerBreach } from "@/lib/hacker-fx"
 
 interface VipFormValues {
   licenseId: string
@@ -205,6 +206,7 @@ export function GenerateVipLicenseForm() {
       }
 
       setGeneratedLicense(data as GeneratedLicense)
+      triggerBreach(BREACH_LABELS.vipForged)
     } catch {
       setRequestError("No se pudo conectar con el servidor de licencias")
     } finally {

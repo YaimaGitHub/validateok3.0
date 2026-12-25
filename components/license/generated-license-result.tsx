@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator"
 import { CopyButton } from "@/components/license/copy-button"
 import { HackerFx } from "@/components/license/hacker-fx"
+import { ScrambleText } from "@/components/hacker/scramble-text"
 import type { BitsellUpdateCode, GeneratedLicense } from "@/lib/license-types"
 
 interface GeneratedLicenseResultProps {
@@ -40,7 +41,7 @@ function UpdateCodeBlock({ id, heading, code, children }: UpdateCodeBlockProps) 
         <CopyButton value={code.code} label="Copiar código" />
       </div>
       <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
-        {code.code}
+        <ScrambleText text={code.code} durationMs={620} />
       </p>
       <div className="space-y-1 text-xs text-muted-foreground">{children}</div>
     </section>
@@ -58,7 +59,7 @@ function SqlBlock({ license }: { license: GeneratedLicense }) {
         <CopyButton value={license.sqlStatement} label="Copiar SQL" />
       </div>
       <pre className="overflow-x-auto rounded-md border border-border bg-background p-4 font-mono text-xs leading-relaxed text-foreground">
-        {license.sqlStatement}
+        <ScrambleText text={license.sqlStatement} durationMs={720} />
       </pre>
       <p className="text-xs text-muted-foreground">
         Sustituye la licencia existente: actualiza la fila id 1 de lic_info (init, qty, owner, string, license_id) y la
@@ -358,7 +359,7 @@ export function GeneratedLicenseResult({
             <CopyButton value={license.fullLicenseKey} label="Copiar clave" />
           </div>
           <p className="break-all rounded-md border border-border bg-background p-3 font-mono text-sm text-foreground">
-            {license.fullLicenseKey}
+            <ScrambleText text={license.fullLicenseKey} durationMs={640} />
           </p>
           <p className="text-xs text-muted-foreground">
             Formato de 5 partes: hash@id@fecha@días@propietario. Úsela en la activación manual del instalador, no en
