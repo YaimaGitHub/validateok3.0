@@ -2,7 +2,25 @@ import { z } from "zod"
 
 export const LICENSE_KEY_SEPARATOR = "@"
 export const LIC_INFO_ROW_ID = 1
+export const LIC_CODE_ROW_ID = 1
 export const MAX_VALIDITY_DAYS = 36500
+
+/** Días con los que UPLINK representa una licencia VIP sin vencimiento (360.000 ≈ 985 años). */
+export const VIP_INFINITE_DAYS = 360000
+/** Tope que aceptan el validador y las licencias VIP; las estándar siguen limitadas a MAX_VALIDITY_DAYS. */
+export const MAX_LICENSE_VALIDITY_DAYS = VIP_INFINITE_DAYS
+
+export const VIP_VALIDITY_PRESETS = [
+  { label: "30 días", days: 30 },
+  { label: "1 año", days: 365 },
+  { label: "2 años", days: 730 },
+  { label: "3 años", days: 1095 },
+  { label: "4 años", days: 1460 },
+  { label: "5 años", days: 1825 },
+  { label: "Tiempo infinito", days: VIP_INFINITE_DAYS },
+] as const
+
+export type LicenseKind = "standard" | "vip"
 
 // bcrypt solo usa los primeros 72 bytes: una cadena más larga se truncaría y un cambio posterior pasaría desapercibido.
 export const BCRYPT_MAX_BYTES = 72
@@ -85,6 +103,9 @@ export interface BitsellUpdateCode {
 }
 
 export interface GeneratedLicense {
+  kind: LicenseKind
+  /** Licencia VIP con validez por tiempo infinito (qty = VIP_INFINITE_DAYS). */
+  isInfinite: boolean
   licenseId: string
   ownerName: string
   validityDays: number
@@ -109,6 +130,7 @@ export interface ValidationResult {
   daysRemaining?: number
   isExpired?: boolean
   isPending?: boolean
+  isInfinite?: boolean
   state?: LicenseLifecycleState
 }
 
@@ -209,7 +231,9 @@ export function parseLegacyLicenseCode(code: string): LegacyLicenseCode | null {
   if (!match) return null
 
   const validityDays = Number(match[2])
-  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) return null
+  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_LICENSE_VALIDITY_DAYS) {
+    return null
+  }
 
   return { hashString: match[1], validityDays }
 }
@@ -406,6 +430,16 @@ const validityDaysSchema = z.coerce
   .min(1, "Los días de validez deben ser al menos 1")
   .max(MAX_VALIDITY_DAYS, `Los días de validez no pueden superar ${MAX_VALIDITY_DAYS}`)
 
+// Validador y reemisión aceptan también las licencias VIP (hasta 360.000 días = tiempo infinito).
+const extendedValidityDaysSchema = z.coerce
+  .number({ invalid_type_error: "Los días de validez deben ser un número" })
+  .int("Los días de validez deben ser un número entero")
+  .min(1, "Los días de validez deben ser al menos 1")
+  .max(
+    MAX_LICENSE_VALIDITY_DAYS,
+    `Los días de validez no pueden superar ${MAX_LICENSE_VALIDITY_DAYS.toLocaleString("es-ES")}`
+  )
+
 const activationDateSchema = z
   .string()
   .refine((value) => parseLocalDate(value) !== null, "Fecha de activación inválida (use YYYY-MM-DD)")
@@ -447,6 +481,22 @@ export const generateLicenseInputSchema = z.object({
 
 export type GenerateLicenseInput = z.infer<typeof generateLicenseInputSchema>
 
+/**
+ * Licencia VIP: misma firma y formato de 5 partes que la estándar, pero admite los tramos VIP
+ * (30 días, 1 a 5 años y tiempo infinito = 360.000 días). Sustituye la licencia existente en
+ * lic_info y en lic_code al aplicar su SQL.
+ */
+export const generateVipLicenseInputSchema = z
+  .object({
+    licenseId: licenseIdSchema,
+    ownerName: ownerNameSchema,
+    validityDays: extendedValidityDaysSchema,
+    activationDate: activationDateSchema,
+  })
+  .superRefine(addBcryptLimitIssue)
+
+export type GenerateVipLicenseInput = z.infer<typeof generateVipLicenseInputSchema>
+
 /** Valida una licencia existente reconstruida con los datos de su fila lic_info. */
 export const validateExistingLicenseInputSchema = z
   .object({
@@ -481,7 +531,7 @@ export const validateExistingLicenseInputSchema = z
     licenseId: licenseIdSchema,
     ownerName: ownerNameSchema,
     activationDate: activationDateSchema,
-    validityDays: validityDaysSchema,
+    validityDays: extendedValidityDaysSchema,
   })
   .superRefine(addBcryptLimitIssue)
 
@@ -497,7 +547,7 @@ export const reissueLicenseInputSchema = z
     licenseId: licenseIdSchema,
     ownerName: ownerNameSchema,
     activationDate: activationDateSchema,
-    validityDays: validityDaysSchema,
+    validityDays: extendedValidityDaysSchema,
     previousActivationDate: activationDateSchema.optional(),
   })
   .superRefine(addBcryptLimitIssue)

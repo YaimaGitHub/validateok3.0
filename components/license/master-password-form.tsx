@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { CopyButton } from "@/components/license/copy-button"
+import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
 import {
   masterPasswordInputSchema,
@@ -60,6 +61,7 @@ export function MasterPasswordHashForm() {
   return (
     <div className="space-y-6">
       <Card className="surface-elevated">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" aria-hidden="true" />
@@ -109,6 +111,7 @@ export function MasterPasswordHashForm() {
 
       {generatedHash && (
         <Card className="surface-elevated">
+          <HackerFx />
           <CardHeader>
             <CardTitle>Hash generado</CardTitle>
             <CardDescription>

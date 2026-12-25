@@ -3,9 +3,12 @@ import {
   BCRYPT_HASH_PATTERN,
   EXPIRING_SOON_DAYS,
   LICENSE_KEY_SEPARATOR,
+  LIC_CODE_ROW_ID,
   LIC_INFO_ROW_ID,
   MAX_BCRYPT_COST,
+  MAX_LICENSE_VALIDITY_DAYS,
   MAX_VALIDITY_DAYS,
+  VIP_INFINITE_DAYS,
   MIN_BCRYPT_COST,
   daysBetween,
   exceedsBcryptLimit,
@@ -19,6 +22,7 @@ import {
   type BitsellUpdateCode,
   type GeneratedLicense,
   type GenerateLicenseInput,
+  type GenerateVipLicenseInput,
   type LicInfoRecord,
   type LicenseLifecycleState,
   type ParsedLicenseKey,
@@ -49,7 +53,11 @@ const toPhpBcryptHash = (hash: string) => hash.replace(/^\$2[ab]\$/, () => "$2y$
 
 const toSqlString = (value: string) => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`
 
-/** Sentencia lista para ejecutar en bd_pos: sustituye la fila única de lic_info. */
+/**
+ * Sentencias listas para ejecutar en bd_pos: sustituyen la fila única de lic_info y la de lic_code.
+ * UPLINK guarda en lic_info los datos de la licencia y en lic_code la firma bcrypt de la licencia
+ * vigente; al reemplazar una licencia existente se actualizan las dos tablas.
+ */
 export function buildLicInfoSql(record: LicInfoRecord, renewal?: RenewalInfo): string {
   const header = renewal
     ? [
@@ -66,6 +74,12 @@ export function buildLicInfoSql(record: LicInfoRecord, renewal?: RenewalInfo): s
     "  owner = VALUES(owner),",
     "  string = VALUES(string),",
     "  license_id = VALUES(license_id);",
+    "",
+    "-- Firma de la licencia vigente (misma que string de lic_info).",
+    "INSERT INTO lic_code (id, code)",
+    `VALUES (${LIC_CODE_ROW_ID}, ${toSqlString(record.string)})`,
+    "ON DUPLICATE KEY UPDATE",
+    "  code = VALUES(code);",
   ].join("\n")
 }
 
@@ -165,6 +179,8 @@ export async function generateLicense(
   })
 
   return {
+    kind: "standard",
+    isInfinite: validityDays >= VIP_INFINITE_DAYS,
     licenseId,
     ownerName,
     validityDays,
@@ -187,6 +203,28 @@ export async function generateLicense(
 }
 
 /**
+ * Licencia VIP: misma firma bcrypt y mismo formato de 5 partes que la licencia estándar (idéntico
+ * al de la licencia válida de referencia), pero admite tramos VIP y el modo tiempo infinito
+ * (qty = 360.000 días, el valor que usa UPLINK para una licencia sin vencimiento).
+ * El SQL resultante sustituye la licencia existente en lic_info y en lic_code.
+ */
+export async function generateVipLicense(
+  input: GenerateVipLicenseInput,
+  now: Date = new Date()
+): Promise<GeneratedLicense> {
+  const license = await generateLicense(input, now)
+  const isInfinite = license.validityDays >= VIP_INFINITE_DAYS
+  const kindLabel = isInfinite ? "VIP tiempo infinito" : "VIP"
+
+  return {
+    ...license,
+    kind: "vip",
+    isInfinite,
+    sqlStatement: `-- Licencia ${kindLabel}: ${license.licenseId} · ${license.ownerName}. Sustituye la licencia existente en lic_info y lic_code.\n${license.sqlStatement}`,
+  }
+}
+
+/**
  * Construye el código {hash}@{días} que valida la pantalla «Actualizar licencia» de BITSELL.
  * BITSELL conserva el init de lic_info y solo guarda qty y string, así que el hash debe firmar
  * ese init original con los días totales hasta el vencimiento deseado (init + días = vencimiento).
@@ -205,7 +243,7 @@ async function createBitsellUpdateCode(params: {
   if (!baseStart || !expiration) return undefined
 
   const validityDays = daysBetween(baseStart, expiration)
-  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) {
+  if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > MAX_LICENSE_VALIDITY_DAYS) {
     return undefined
   }
 
@@ -288,7 +326,7 @@ export async function validateLicense(
     return invalidResult("Fecha de activación inválida. Debe ser YYYY-MM-DD", parsedData)
   }
 
-  if (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > MAX_VALIDITY_DAYS) {
+  if (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > MAX_LICENSE_VALIDITY_DAYS) {
     return invalidResult("Días de validez inválidos", parsedData)
   }
 
@@ -338,21 +376,26 @@ export async function validateLicense(
   const daysUntilActivation = daysBetween(today, startDate)
   const isPending = daysUntilActivation > 0
   const isExpired = daysRemaining < 0
+  const isInfinite = validityDays >= VIP_INFINITE_DAYS
   const state: LicenseLifecycleState = isPending
     ? "not_started"
     : isExpired
       ? "expired"
-      : daysRemaining === 0
-        ? "expires_today"
-        : daysRemaining <= EXPIRING_SOON_DAYS
-          ? "expiring"
-          : "valid"
+      : isInfinite
+        ? "valid"
+        : daysRemaining === 0
+          ? "expires_today"
+          : daysRemaining <= EXPIRING_SOON_DAYS
+            ? "expiring"
+            : "valid"
 
   let message = `Licencia válida. ${daysRemaining} días restantes`
   if (isPending) {
     message = `Licencia válida. Se activará el ${activationDate} (en ${daysUntilActivation} días)`
   } else if (isExpired) {
     message = `Licencia válida pero EXPIRADA hace ${Math.abs(daysRemaining)} días`
+  } else if (isInfinite) {
+    message = `Licencia VIP válida. Tiempo infinito (${validityDays.toLocaleString("es-ES")} días)`
   } else if (state === "expires_today") {
     message = "Licencia válida. Vence hoy"
   } else if (state === "expiring") {
@@ -367,6 +410,7 @@ export async function validateLicense(
     daysRemaining,
     isExpired,
     isPending,
+    isInfinite,
     state,
   }
 }

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
+import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
 import { useLocalNow } from "@/hooks/use-local-now"
 import {
@@ -143,10 +144,11 @@ export function GenerateLicenseForm() {
   return (
     <div className="space-y-6">
       <Card className="surface-elevated">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Key className="h-5 w-5" aria-hidden="true" />
-            Generar nueva licencia
+            Generar licencia existente
           </CardTitle>
           <CardDescription>
             Complete los datos del cliente. La clave y el SQL se generan con el formato del sistema UPLINK.
@@ -155,7 +157,7 @@ export function GenerateLicenseForm() {
 
         <CardContent>
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className="stagger-fields grid grid-cols-1 gap-5 md:grid-cols-2">
               <LicenseField
                 id="licenseId"
                 label="ID de licencia"
@@ -244,7 +246,10 @@ export function GenerateLicenseForm() {
                       key={preset.days}
                       type="button"
                       size="sm"
-                      variant={values.validityDays === preset.days ? "secondary" : "outline"}
+                      variant="outline"
+                      className="hacker-chip"
+                      data-active={values.validityDays === preset.days}
+                      aria-pressed={values.validityDays === preset.days}
                       onClick={() => updateField("validityDays", preset.days)}
                     >
                       {preset.label}
@@ -375,7 +380,7 @@ export function GenerateLicenseForm() {
                   : "Indique una fecha y días válidos para calcular el vencimiento"}
               </p>
               <Button type="submit" disabled={isGenerating} className="sm:w-auto">
-                {isGenerating ? "Generando..." : "Generar licencia"}
+                {isGenerating ? "Generando..." : "Generar licencia existente"}
               </Button>
             </div>
           </form>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
 import type { ValidationResult } from "@/lib/license-types"
 
@@ -53,6 +54,7 @@ export function ValidateLicenseForm() {
   return (
     <div className="space-y-6">
       <Card className="surface-elevated">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />

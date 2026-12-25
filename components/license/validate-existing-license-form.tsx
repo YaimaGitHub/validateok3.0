@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { GeneratedLicenseResult } from "@/components/license/generated-license-result"
+import { HackerFx } from "@/components/license/hacker-fx"
 import { LicenseField } from "@/components/license/license-field"
 import { LicenseValidationResult } from "@/components/license/license-validation-result"
 import { useLocalNow } from "@/hooks/use-local-now"
@@ -226,6 +227,7 @@ export function ValidateExistingLicenseForm() {
   return (
     <div className="space-y-6">
       <Card className="surface-elevated">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Database className="h-5 w-5" aria-hidden="true" />
@@ -391,6 +393,7 @@ export function ValidateExistingLicenseForm() {
       </section>
 
       <Card className="surface-elevated border-primary/30">
+        <HackerFx />
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />

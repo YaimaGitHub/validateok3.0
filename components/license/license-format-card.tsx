@@ -1,8 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { HackerFx } from "@/components/license/hacker-fx"
 
 export function LicenseFormatCard() {
   return (
     <Card className="bg-muted/50">
+      <HackerFx />
       <CardHeader>
         <CardTitle className="text-lg">Formato de licencia UPLINK</CardTitle>
       </CardHeader>
@@ -22,6 +24,22 @@ export function LicenseFormatCard() {
           y se guarda con prefijo <code className="rounded bg-background px-1 font-mono text-foreground">$2y$</code>,
           el formato nativo de <code className="rounded bg-background px-1 font-mono text-foreground">password_hash</code>{" "}
           de PHP que verifican UPLINK y BITSELL. El ID de licencia viaja en la clave pero no entra en la firma.
+        </p>
+
+        <p className="text-muted-foreground">
+          <span className="font-medium text-foreground">Generar licencia VIP</span> usa exactamente la misma firma y
+          formato de 5 partes, con tramos de validez de 30 días, 1 a 5 años y tiempo infinito. El tiempo infinito se
+          firma con <code className="rounded bg-background px-1 font-mono text-foreground">360.000</code> días
+          (qty = 360.000, igual que la fila real de lic_info), de modo que UPLINK nunca la considera vencida y el
+          validador la reconoce como licencia VIP sin vencimiento.
+        </p>
+
+        <p className="text-muted-foreground">
+          Al aplicar el SQL de cualquier licencia generada se sustituye la licencia existente en las dos tablas de
+          bd_pos: la fila id 1 de <code className="rounded bg-background px-1 font-mono text-foreground">lic_info</code>{" "}
+          (init, qty, owner, string, license_id) y la fila id 1 de{" "}
+          <code className="rounded bg-background px-1 font-mono text-foreground">lic_code</code> (code, con la misma
+          firma bcrypt de la licencia).
         </p>
 
         <p className="text-muted-foreground">

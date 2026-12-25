@@ -1,7 +1,8 @@
-import { CheckCircle2, Database, KeyRound, RefreshCw, ShieldCheck } from "lucide-react"
+import { CheckCircle2, Crown, Database, Infinity as InfinityIcon, KeyRound, RefreshCw, ShieldCheck } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { CopyButton } from "@/components/license/copy-button"
+import { HackerFx } from "@/components/license/hacker-fx"
 import type { GeneratedLicense } from "@/lib/license-types"
 
 interface GeneratedLicenseResultProps {
@@ -15,22 +16,49 @@ export function GeneratedLicenseResult({
   title = "Licencia generada",
   description = "Entregue la clave al cliente y ejecute el SQL en la base de datos bd_pos.",
 }: GeneratedLicenseResultProps) {
+  const isVip = license.kind === "vip"
+  const isInfinite = license.isInfinite
   const details = [
     { label: "ID de licencia", value: license.licenseId, mono: true },
     { label: "Propietario", value: license.ownerName, mono: false },
     { label: "Fecha de activación", value: license.activationDate, mono: true },
-    { label: "Días de validez", value: `${license.validityDays.toLocaleString("es-ES")} días`, mono: false },
-    { label: "Vencimiento", value: license.expirationDate, mono: true },
+    {
+      label: "Días de validez",
+      value: isInfinite
+        ? `Tiempo infinito (${license.validityDays.toLocaleString("es-ES")} días)`
+        : `${license.validityDays.toLocaleString("es-ES")} días`,
+      mono: isInfinite,
+    },
+    {
+      label: "Vencimiento",
+      value: isInfinite ? `${license.expirationDate} · sin vencimiento` : license.expirationDate,
+      mono: true,
+    },
   ]
   const { renewal, verification, bitsellUpdateCode } = license
 
   return (
-    <Card className="surface-elevated reveal-result border-success/40 bg-success/5">
+    <Card
+      className={`reveal-result border-success/40 bg-success/5 ${isVip ? "vip-result" : ""}`}
+    >
+      <HackerFx />
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
-          {title}
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex items-center gap-2">
+            {isVip ? (
+              <Crown className="h-5 w-5 text-primary" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
+            )}
+            {title}
+          </CardTitle>
+          {isVip && (
+            <span className="vip-badge">
+              <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+              {isInfinite ? "VIP · Tiempo infinito" : "VIP"}
+            </span>
+          )}
+        </div>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
 
@@ -87,6 +115,17 @@ export function GeneratedLicenseResult({
           </p>
         </div>
 
+        {isInfinite && (
+          <div className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm text-foreground">
+            <InfinityIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <p>
+              <span className="font-semibold">Tiempo infinito.</span> La licencia se firma con{" "}
+              {license.validityDays.toLocaleString("es-ES")} días (qty), el valor que UPLINK usa para una licencia sin
+              vencimiento: no caduca y sigue validando en «Validar licencia» y «Validar existente».
+            </p>
+          </div>
+        )}
+
         {renewal && (
           <div className="flex items-start gap-2 rounded-md border border-border bg-background/60 p-3 text-sm text-foreground">
             <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -118,7 +157,7 @@ export function GeneratedLicenseResult({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 id="license-sql-title" className="flex items-center gap-2 font-semibold text-foreground">
               <Database className="h-4 w-4" aria-hidden="true" />
-              SQL para lic_info
+              SQL para lic_info y lic_code
             </h3>
             <CopyButton value={license.sqlStatement} label="Copiar SQL" />
           </div>
@@ -126,7 +165,8 @@ export function GeneratedLicenseResult({
             {license.sqlStatement}
           </pre>
           <p className="text-xs text-muted-foreground">
-            Sustituye la fila id 1 de lic_info. Si la fila no existe, la sentencia la crea.
+            Sustituye la licencia existente: actualiza la fila id 1 de lic_info (init, qty, owner, string, license_id)
+            y la fila id 1 de lic_code (code). Si las filas no existen, las crea.
           </p>
         </section>
       </CardContent>
