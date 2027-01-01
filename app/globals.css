@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-/* Efectos hacker élite suaves: marco HUD, arranque, intrusión y texto descifrado */
+/* Efectos hacker élite suaves: marco HUD, arranque, intrusión y texto descifrado. */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -377,38 +377,39 @@ label {
 .glitch::before {
   color: var(--neon-2);
   clip-path: inset(0 0 55% 0);
-  animation: glitch-a 9s steps(1) infinite;
+  animation: glitch-a 11s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .glitch::after {
   color: oklch(0.65 0.25 20);
   clip-path: inset(55% 0 0 0);
-  animation: glitch-b 9s steps(1) infinite;
+  animation: glitch-b 11s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes glitch-a {
-  0%, 92%, 100% { opacity: 0; transform: none; }
-  93% { opacity: 0.4; transform: translate(-1.5px, 0); }
-  95% { opacity: 0.4; transform: translate(1px, -0.5px); }
-  97% { opacity: 0; }
+  0%, 89%, 100% { opacity: 0; transform: none; filter: blur(0); }
+  92% { opacity: 0.26; transform: translate(-1px, 0); filter: blur(0.4px); }
+  94% { opacity: 0.2; transform: translate(0.6px, -0.4px); filter: blur(0.3px); }
+  96% { opacity: 0; transform: none; filter: blur(0); }
 }
 
 @keyframes glitch-b {
-  0%, 92%, 100% { opacity: 0; transform: none; }
-  94% { opacity: 0.4; transform: translate(1.5px, 0.5px); }
-  96% { opacity: 0.4; transform: translate(-1px, 0); }
-  98% { opacity: 0; }
+  0%, 89%, 100% { opacity: 0; transform: none; filter: blur(0); }
+  91% { opacity: 0.2; transform: translate(1px, 0.4px); filter: blur(0.4px); }
+  93% { opacity: 0.16; transform: translate(-0.6px, 0); filter: blur(0.3px); }
+  95% { opacity: 0; transform: none; filter: blur(0); }
 }
 
 .cursor-blink::after {
   content: "_";
   margin-left: 2px;
   color: var(--neon);
-  animation: cursor-blink 1s steps(1) infinite;
+  animation: cursor-blink 1.8s ease-in-out infinite;
 }
 
 @keyframes cursor-blink {
-  50% { opacity: 0; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.16; }
 }
 
 /* Barra superior: línea de luz que recorre el borde */
@@ -423,9 +424,10 @@ label {
   bottom: -1px;
   height: 1px;
   width: 30%;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--neon) 70%, transparent), transparent);
-  filter: drop-shadow(0 0 2px color-mix(in oklab, var(--neon) 60%, transparent));
-  animation: header-scan 8s linear infinite;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--neon) 55%, transparent), transparent);
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--neon) 40%, transparent));
+  animation: header-scan 12s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
 }
 
 @keyframes header-scan {
@@ -466,70 +468,6 @@ code {
   }
 }
 
-
-.license-tab {
-  position: relative;
-  overflow: hidden;
-  transition:
-    color 0.25s ease,
-    box-shadow 0.35s ease,
-    background-color 0.25s ease;
-}
-
-.license-tab::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    color-mix(in oklab, var(--primary) 10%, transparent) 50%,
-    transparent 70%
-  );
-  transform: translateX(-120%);
-}
-
-.license-tab[data-state="active"] {
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--primary) 28%, transparent),
-    0 10px 26px -14px color-mix(in oklab, var(--primary) 40%, transparent);
-}
-
-.license-tab[data-state="active"]::after {
-  animation: tab-shine 0.9s ease-out 1;
-}
-
-.license-tab svg {
-  transition:
-    transform 0.3s ease,
-    color 0.25s ease;
-}
-
-.license-tab[data-state="active"] svg {
-  color: var(--primary);
-  transform: translateY(-1px) scale(1.06);
-}
-
-@keyframes tab-shine {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(120%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .license-tab,
-  .license-tab svg {
-    transition: none;
-  }
-
-  .license-tab[data-state="active"]::after {
-    animation: none;
-  }
-}
 
 @keyframes fade-up {
   from {
@@ -647,12 +585,12 @@ code {
   border-radius: 9999px;
   background: var(--destructive);
   box-shadow: 0 0 6px var(--destructive);
-  animation: alert-pulse 1.8s ease-in-out infinite;
+  animation: alert-pulse 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes alert-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.3; transform: scale(0.7); }
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.38; transform: scale(0.82); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -701,7 +639,7 @@ code {
 }
 
 .manifesto-broadcast[data-phase="leaving"] .manifesto-card {
-  animation: manifesto-jolt 0.42s steps(2) both;
+  animation: manifesto-jolt 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .manifesto-card {
@@ -754,7 +692,7 @@ code {
     color-mix(in oklab, var(--neon) 5%, transparent),
     transparent
   );
-  animation: manifesto-sweep 5.4s linear infinite;
+  animation: manifesto-sweep 7.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .manifesto-beam {
@@ -773,7 +711,7 @@ code {
   );
   background-size: 220% 100%;
   filter: drop-shadow(0 0 3px color-mix(in oklab, var(--neon) 60%, transparent));
-  animation: manifesto-beam 3.4s linear infinite;
+  animation: manifesto-beam 6.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .manifesto-actions {
@@ -840,7 +778,7 @@ code {
   border-radius: 999px;
   background: var(--destructive);
   box-shadow: 0 0 5px var(--destructive);
-  animation: manifesto-pulse 1.4s steps(1) infinite;
+  animation: manifesto-pulse 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .manifesto-channel {
@@ -922,7 +860,7 @@ code {
   vertical-align: -0.14em;
   background: var(--primary);
   box-shadow: 0 0 6px color-mix(in oklab, var(--neon) 70%, transparent);
-  animation: manifesto-blink 0.9s steps(1) infinite;
+  animation: manifesto-blink 1.8s ease-in-out infinite;
 }
 
 .manifesto-progress {
@@ -971,13 +909,17 @@ code {
     opacity: 1;
   }
   50% {
-    opacity: 0.25;
+    opacity: 0.38;
   }
 }
 
 @keyframes manifesto-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
   50% {
-    opacity: 0;
+    opacity: 0.2;
   }
 }
 
@@ -1014,27 +956,17 @@ code {
     transform: none;
     filter: none;
   }
-  20% {
-    transform: translate(-5px, 1px) skewX(-2deg);
-    filter: drop-shadow(2px 0 0 var(--neon-2));
-  }
-  40% {
-    transform: translate(4px, -1px) skewX(1.5deg);
-    filter: drop-shadow(-2px 0 0 var(--destructive));
-  }
-  60% {
-    transform: translate(-2px, 0);
-    clip-path: inset(0 0 12% 0);
+  30% {
+    transform: translate(-2.5px, 0.5px) skewX(-0.8deg);
     filter: drop-shadow(1px 0 0 var(--neon-2));
   }
-  80% {
-    transform: translate(2px, 1px);
-    clip-path: inset(10% 0 0 0);
+  60% {
+    transform: translate(2px, -0.5px) skewX(0.6deg);
+    filter: drop-shadow(-1px 0 0 var(--destructive));
   }
   100% {
     transform: none;
     filter: none;
-    clip-path: inset(0);
   }
 }
 
@@ -1077,11 +1009,11 @@ code {
   border-radius: 999px;
   background: var(--neon);
   box-shadow: 0 0 5px var(--neon);
-  animation: status-blink 2.8s ease-in-out infinite;
+  animation: status-blink 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes status-blink {
-  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  0%, 100% { opacity: 0.42; transform: scale(0.9); }
   50% { opacity: 1; transform: scale(1); }
 }
 
@@ -1106,7 +1038,7 @@ code {
     color-mix(in oklab, var(--neon) 4%, transparent) 3px,
     color-mix(in oklab, var(--neon) 4%, transparent) 4px
   );
-  animation: hacker-fx-flicker 6s steps(1) infinite;
+  animation: hacker-fx-flicker 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .hacker-fx::after {
@@ -1122,7 +1054,7 @@ code {
     color-mix(in oklab, var(--neon) 6%, transparent) 55%,
     transparent
   );
-  animation: hacker-fx-sweep 8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: hacker-fx-sweep 11s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 [data-slot="card"] > *:not(.hacker-fx) {
@@ -1136,8 +1068,8 @@ code {
 }
 
 @keyframes hacker-fx-flicker {
-  0%, 46%, 50%, 100% { opacity: 0.7; }
-  47%, 49% { opacity: 0.45; }
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 0.84; }
 }
 
 /* Etiquetas tipo terminal */
@@ -1167,7 +1099,7 @@ code {
   pointer-events: none;
   background: linear-gradient(105deg, transparent 40%, oklch(1 0 0 / 0.16) 50%, transparent 60%);
   transform: translateX(-130%);
-  animation: btn-sheen 6s ease-in-out infinite;
+  animation: btn-sheen 8.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes btn-sheen {
@@ -1175,44 +1107,401 @@ code {
   100% { transform: translateX(130%); }
 }
 
-/* Pestañas: subrayado neón pulsante y realce al pasar el ratón */
-.license-tab {
-  border: 1px solid transparent;
+/* ---------- Navegación segmentada de secciones ---------- */
+
+.license-nav {
+  position: relative;
+  padding: 6px;
+  border-radius: calc(0.8rem + 6px);
+  border: 1px solid color-mix(in oklab, var(--border) 90%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--card) 88%, transparent),
+    color-mix(in oklab, var(--background) 92%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--neon) 10%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--foreground) 8%, transparent),
+    0 24px 48px -36px color-mix(in oklab, var(--neon) 40%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
 }
 
-.license-tab:hover:not([data-state="active"]) {
-  color: var(--foreground);
-  border-color: color-mix(in oklab, var(--neon) 26%, transparent);
-  background: color-mix(in oklab, var(--neon) 4%, transparent);
-  box-shadow: 0 0 12px -12px color-mix(in oklab, var(--neon) 40%, transparent);
+.license-nav-scroll {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
 }
 
-.license-tab[data-state="active"] {
-  color: var(--primary);
-  background: color-mix(in oklab, var(--card) 88%, transparent);
-  text-shadow: 0 0 10px color-mix(in oklab, var(--neon) 35%, transparent);
+.license-nav-scroll::-webkit-scrollbar {
+  display: none;
 }
 
-.license-tab[data-state="active"]::before {
-  content: "";
+/* Desvanecido del borde cuando quedan opciones fuera de vista */
+.license-nav[data-fade="end"] .license-nav-scroll {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent);
+}
+
+.license-nav[data-fade="start"] .license-nav-scroll {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2rem);
+  mask-image: linear-gradient(90deg, transparent, #000 2rem);
+}
+
+.license-nav[data-fade="both"] .license-nav-scroll {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+/* Placa deslizante que sigue a la pestaña activa */
+.license-nav-indicator {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 2px;
-  height: 2px;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--tab-w, 0px);
+  height: var(--tab-h, 0px);
+  border-radius: 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--neon) 52%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--neon) 15%, var(--card)),
+    color-mix(in oklab, var(--neon) 5%, var(--card))
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--neon) 26%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--neon) 14%, transparent),
+    0 12px 26px -16px color-mix(in oklab, var(--neon) 60%, transparent);
+  opacity: 0;
+  transform: translate3d(var(--tab-x, 0px), var(--tab-y, 0px), 0);
+  transition:
+    opacity 0.24s ease,
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s ease,
+    box-shadow 0.32s ease;
+}
+
+.license-nav-scroll[data-ready="true"] .license-nav-indicator {
+  opacity: 1;
+}
+
+/* Capa dorada que se funde sobre la placa cuando la sección activa es VIP */
+.license-nav-indicator-vip {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid color-mix(in oklab, var(--warning) 82%, transparent);
+  background: linear-gradient(135deg, var(--warning), color-mix(in oklab, var(--warning) 68%, var(--primary)));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.34),
+    0 0 0 1px color-mix(in oklab, var(--warning) 40%, transparent),
+    0 14px 32px -14px color-mix(in oklab, var(--warning) 78%, transparent);
+  opacity: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--neon), transparent);
-  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--neon) 60%, transparent));
-  animation: tab-underline 3.2s ease-in-out infinite;
+  transition: opacity 0.32s ease;
 }
 
-.license-tab-vip[data-state="active"] svg {
-  filter: drop-shadow(0 0 6px var(--neon));
+.license-nav-indicator[data-tone="vip"] .license-nav-indicator-vip {
+  opacity: 1;
 }
 
-@keyframes tab-underline {
-  0%, 100% { opacity: 0.45; transform: scaleX(0.65); }
-  50% { opacity: 1; transform: scaleX(1); }
+.license-nav-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.license-nav-tab:hover:not([data-state="active"]) {
+  color: var(--foreground);
+  background-color: color-mix(in oklab, var(--neon) 6%, transparent);
+}
+
+.license-nav-tab:active {
+  transform: scale(0.985);
+}
+
+.license-nav-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.license-nav-tab[data-state="active"] {
+  color: var(--foreground);
+  cursor: default;
+}
+
+.license-nav-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  background-color: color-mix(in oklab, var(--muted) 78%, transparent);
+  color: var(--muted-foreground);
+  transition:
+    color 0.28s ease,
+    background-color 0.28s ease,
+    border-color 0.28s ease,
+    box-shadow 0.28s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.license-nav-tab svg {
+  flex: none;
+}
+
+.license-nav-tab:hover:not([data-state="active"]) .license-nav-icon {
+  color: var(--primary);
+  border-color: color-mix(in oklab, var(--neon) 34%, transparent);
+  background-color: color-mix(in oklab, var(--neon) 9%, transparent);
+}
+
+.license-nav-tab[data-state="active"] .license-nav-icon {
+  color: var(--primary);
+  border-color: color-mix(in oklab, var(--neon) 46%, transparent);
+  background-color: color-mix(in oklab, var(--neon) 13%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--neon) 22%, transparent),
+    0 0 14px -8px color-mix(in oklab, var(--neon) 75%, transparent);
+  transform: translateY(-1px);
+}
+
+.license-nav-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.license-nav-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+
+.license-nav-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.license-nav-hint {
+  font-family: var(--font-hacker);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  transition: color 0.28s ease;
+}
+
+.license-nav-tab:hover:not([data-state="active"]) .license-nav-hint,
+.license-nav-tab[data-state="active"] .license-nav-hint {
+  color: color-mix(in oklab, var(--foreground) 78%, var(--muted-foreground));
+}
+
+/* Pestaña VIP: opción protagonista en dorado con corona y distintivo */
+.license-nav-tab[data-variant="vip"] {
+  border-color: color-mix(in oklab, var(--warning) 36%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--warning) 15%, transparent),
+      color-mix(in oklab, var(--warning) 5%, transparent)
+    ),
+    color-mix(in oklab, var(--card) 55%, transparent);
+  color: color-mix(in oklab, var(--warning) 82%, var(--foreground));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--warning) 26%, transparent);
+  animation: license-vip-breathe 6s ease-in-out infinite;
+}
+
+.license-nav-tab[data-variant="vip"] .license-nav-icon {
+  color: var(--warning);
+  border-color: color-mix(in oklab, var(--warning) 34%, transparent);
+  background-color: color-mix(in oklab, var(--warning) 14%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--warning) 24%, transparent);
+}
+
+.license-nav-tab[data-variant="vip"] .license-nav-hint {
+  color: color-mix(in oklab, var(--warning) 72%, var(--muted-foreground));
+}
+
+.license-nav-tab[data-variant="vip"]:hover:not([data-state="active"]) {
+  color: color-mix(in oklab, var(--warning) 68%, var(--foreground));
+  border-color: color-mix(in oklab, var(--warning) 68%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--warning) 24%, transparent),
+      color-mix(in oklab, var(--warning) 8%, transparent)
+    ),
+    color-mix(in oklab, var(--card) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--warning) 36%, transparent),
+    0 12px 26px -18px color-mix(in oklab, var(--warning) 70%, transparent);
+}
+
+.license-nav-tab[data-variant="vip"]:hover:not([data-state="active"]) .license-nav-icon {
+  color: var(--warning);
+  border-color: color-mix(in oklab, var(--warning) 55%, transparent);
+  background-color: color-mix(in oklab, var(--warning) 20%, transparent);
+}
+
+.license-nav-tab[data-variant="vip"]:hover:not([data-state="active"]) .license-nav-hint {
+  color: color-mix(in oklab, var(--warning) 55%, var(--foreground));
+}
+
+.license-nav-vip-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.05rem 0.36rem;
+  border-radius: 999px;
+  font-family: var(--font-hacker);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.14em;
+  color: var(--warning-foreground);
+  background: linear-gradient(120deg, var(--warning), color-mix(in oklab, var(--warning) 70%, var(--primary)));
+  box-shadow: 0 0 10px -4px color-mix(in oklab, var(--warning) 70%, transparent);
+  transition:
+    color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+/* VIP activa: la placa dorada queda detrás y el texto pasa a tono oscuro */
+.license-nav-tab[data-variant="vip"][data-state="active"] {
+  color: var(--warning-foreground);
+  border-color: color-mix(in oklab, var(--warning) 80%, transparent);
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+.license-nav-tab[data-variant="vip"][data-state="active"] .license-nav-icon {
+  color: var(--warning-foreground);
+  border-color: color-mix(in oklab, var(--warning-foreground) 26%, transparent);
+  background-color: color-mix(in oklab, var(--warning-foreground) 14%, transparent);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3);
+}
+
+.license-nav-tab[data-variant="vip"][data-state="active"] .license-nav-hint {
+  color: color-mix(in oklab, var(--warning-foreground) 82%, transparent);
+}
+
+.license-nav-tab[data-variant="vip"][data-state="active"] .license-nav-vip-badge {
+  color: var(--warning);
+  background: color-mix(in oklab, var(--warning-foreground) 90%, transparent);
+  box-shadow: none;
+}
+
+.license-nav-tab[data-variant="vip"]:focus-visible {
+  outline-color: var(--warning);
+}
+
+@keyframes license-vip-breathe {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--warning) 24%, transparent),
+      0 8px 22px -20px color-mix(in oklab, var(--warning) 55%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--warning) 40%, transparent),
+      0 12px 26px -14px color-mix(in oklab, var(--warning) 62%, transparent);
+  }
+}
+
+/* Escritorio: cinco columnas iguales con etiquetas de salto equilibrado */
+@media (min-width: 64rem) {
+  .license-nav-scroll {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .license-nav-tab {
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.5rem;
+    scroll-snap-align: none;
+  }
+
+  .license-nav-label {
+    font-size: 0.76rem;
+    line-height: 1.3;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .license-nav-tab[data-section="master"] .license-nav-label {
+    font-size: 0.66rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  .license-nav-hint {
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .license-nav-tab,
+  .license-nav-tab .license-nav-icon,
+  .license-nav-hint,
+  .license-nav-vip-badge,
+  .license-nav-indicator,
+  .license-nav-indicator-vip {
+    transition: none;
+  }
+
+  .license-nav-tab[data-variant="vip"] {
+    animation: none;
+  }
+
+  .license-nav-tab:active,
+  .license-nav-tab[data-state="active"] .license-nav-icon {
+    transform: none;
+  }
 }
 
 /* Entrada de contenido al cambiar de pestaña: cambio de canal CRT */
@@ -1406,7 +1695,6 @@ code {
   .hacker-fx::after,
   .tab-enter,
   .stagger-fields > *,
-  .license-tab[data-state="active"]::before,
   .vip-badge,
   .vip-result,
   .hacker-chip-infinite[data-active="true"],
@@ -1438,37 +1726,42 @@ code {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, transparent 52%, var(--crt-vignette) 100%);
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    color-mix(in oklab, var(--crt-vignette) 78%, transparent) 100%
+  );
 }
 
 .hud-roll {
   position: absolute;
   left: 0;
   right: 0;
-  top: -30vh;
-  height: 30vh;
+  top: -42vh;
+  height: 42vh;
   background: linear-gradient(
     to bottom,
     transparent,
-    color-mix(in oklab, var(--neon) 2%, transparent) 55%,
-    color-mix(in oklab, var(--neon) 5%, transparent) 80%,
+    color-mix(in oklab, var(--neon) 1.5%, transparent) 55%,
+    color-mix(in oklab, var(--neon) 3.5%, transparent) 80%,
     transparent
   );
-  animation: hud-roll 18s linear infinite;
+  animation: hud-roll 28s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
 }
 
 @keyframes hud-roll {
-  from { transform: translateY(0); }
-  to { transform: translateY(150vh); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 165vh, 0); }
 }
 
 .hud-corner {
   position: absolute;
   width: 18px;
   height: 18px;
-  border: 1px solid color-mix(in oklab, var(--neon) 40%, transparent);
-  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--neon) 30%, transparent));
-  animation: hud-corner-pulse 7s ease-in-out infinite;
+  border: 1px solid color-mix(in oklab, var(--neon) 34%, transparent);
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--neon) 22%, transparent));
+  animation: hud-corner-pulse 10s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .hud-corner-tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
@@ -1477,8 +1770,8 @@ code {
 .hud-corner-br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; animation-delay: 1.2s; }
 
 @keyframes hud-corner-pulse {
-  0%, 100% { opacity: 0.22; }
-  50% { opacity: 0.55; }
+  0%, 100% { opacity: 0.24; }
+  50% { opacity: 0.5; }
 }
 
 .hud-tag {
@@ -1501,7 +1794,7 @@ code {
 .hud-tag::before {
   content: "▮ ";
   color: var(--primary);
-  animation: cursor-blink 1.1s steps(1) infinite;
+  animation: cursor-blink 1.9s ease-in-out infinite;
 }
 
 @media (min-width: 1280px) {
@@ -1540,7 +1833,7 @@ code {
   border-radius: 999px;
   background: currentColor;
   box-shadow: 0 0 4px currentColor;
-  animation: status-blink 2.2s steps(1) infinite;
+  animation: status-blink 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .hud-ticker-path {
@@ -1580,7 +1873,7 @@ code {
   background:
     radial-gradient(ellipse at 50% 42%, color-mix(in oklab, var(--neon) 6%, transparent), transparent 64%),
     var(--background);
-  animation: boot-in 200ms ease-out both;
+  animation: boot-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .boot-screen::before {
@@ -1604,16 +1897,16 @@ code {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    transparent 44%,
-    color-mix(in oklab, var(--neon) 5%, transparent) 50%,
-    transparent 56%
+    transparent 42%,
+    color-mix(in oklab, var(--neon) 3.5%, transparent) 50%,
+    transparent 58%
   );
-  animation: boot-scan 2.2s linear infinite;
+  animation: boot-scan 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .boot-screen[data-phase="leaving"] {
   pointer-events: none;
-  animation: boot-out 360ms ease-in both;
+  animation: boot-out 420ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .boot-frame {
@@ -1653,7 +1946,7 @@ code {
 .boot-log li {
   display: flex;
   gap: 0.6rem;
-  animation: boot-line 130ms ease-out both;
+  animation: boot-line 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .boot-tag {
@@ -1666,7 +1959,7 @@ code {
   content: "▌";
   margin-left: 0.4ch;
   color: var(--primary);
-  animation: cursor-blink 0.7s steps(1) infinite;
+  animation: cursor-blink 1.5s ease-in-out infinite;
 }
 
 .boot-meter {
@@ -1686,6 +1979,7 @@ code {
   flex: 1;
   height: 4px;
   overflow: hidden;
+  border-radius: 999px;
   background: color-mix(in oklab, var(--neon) 14%, transparent);
 }
 
@@ -1694,9 +1988,9 @@ code {
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, var(--neon-2), var(--primary));
-  box-shadow: 0 0 6px color-mix(in oklab, var(--neon) 60%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklab, var(--neon) 50%, transparent);
   transform-origin: left center;
-  animation: boot-meter 1s linear both;
+  animation: boot-meter 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .boot-grant {
@@ -1709,7 +2003,7 @@ code {
   text-shadow:
     0 0 14px color-mix(in oklab, var(--neon) 40%, transparent),
     1px 0 0 color-mix(in oklab, var(--neon-2) 35%, transparent);
-  animation: boot-grant 320ms ease-out both;
+  animation: boot-grant 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .boot-skip {
@@ -1728,12 +2022,12 @@ code {
 }
 
 @keyframes boot-out {
-  to { opacity: 0; filter: brightness(1.15); }
+  to { opacity: 0; filter: blur(3px); }
 }
 
 @keyframes boot-line {
-  from { opacity: 0; transform: translateX(-6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(5px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
 
 @keyframes boot-meter {
@@ -1749,8 +2043,8 @@ code {
 @keyframes boot-grant {
   0% {
     opacity: 0;
-    transform: translateY(4px);
-    filter: blur(2px);
+    transform: translateY(6px) scale(0.985);
+    filter: blur(4px);
   }
   100% {
     opacity: 1;
@@ -1768,7 +2062,7 @@ code {
   z-index: 90;
   overflow: hidden;
   pointer-events: none;
-  animation: breach-out 1.1s steps(1, end) both;
+  animation: breach-out 1.4s linear both;
 }
 
 .breach-fx[data-tone="denied"] {
@@ -1784,32 +2078,34 @@ code {
 .breach-flash {
   position: absolute;
   inset: 0;
-  background: color-mix(in oklab, var(--breach) 6%, transparent);
-  animation: breach-flash 0.5s ease-out both;
+  background: color-mix(in oklab, var(--breach) 5%, transparent);
+  animation: breach-flash 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .breach-edge {
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 90px 8px color-mix(in oklab, var(--breach) 18%, transparent);
-  animation: breach-flash 0.7s ease-out both;
+  box-shadow: inset 0 0 100px 6px color-mix(in oklab, var(--breach) 14%, transparent);
+  animation: breach-flash 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .breach-bar {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 10%;
+  right: 10%;
   height: 2px;
+  border-radius: 999px;
+  transform-origin: center;
   background: linear-gradient(
     90deg,
     transparent,
-    var(--breach) 20%,
+    color-mix(in oklab, var(--breach) 75%, transparent) 25%,
     var(--breach-2) 50%,
-    var(--breach) 80%,
+    color-mix(in oklab, var(--breach) 75%, transparent) 75%,
     transparent
   );
-  box-shadow: 0 0 6px color-mix(in oklab, var(--breach) 60%, transparent);
-  animation: breach-sweep 0.6s ease-out both;
+  box-shadow: 0 0 8px color-mix(in oklab, var(--breach) 45%, transparent);
+  animation: breach-sweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .breach-bar-a { top: 16%; }
@@ -1831,41 +2127,43 @@ code {
   text-transform: uppercase;
   color: var(--breach);
   text-shadow:
-    0 0 14px color-mix(in oklab, var(--breach) 40%, transparent),
-    1px 0 0 color-mix(in oklab, var(--breach-2) 35%, transparent);
-  animation: breach-label 0.95s ease-out both;
+    0 0 16px color-mix(in oklab, var(--breach) 35%, transparent),
+    0 1px 0 color-mix(in oklab, var(--breach-2) 22%, transparent);
+  animation: breach-label 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes breach-out {
-  0%, 86% { opacity: 1; }
+  0%, 74% { opacity: 1; }
   100% { opacity: 0; }
 }
 
 @keyframes breach-flash {
-  0% { opacity: 1; }
-  35% { opacity: 0.5; }
+  0% { opacity: 0.9; }
+  40% { opacity: 0.35; }
   100% { opacity: 0; }
 }
 
 @keyframes breach-sweep {
-  0% { opacity: 0; transform: translateX(-100%) scaleY(1); }
-  25% { opacity: 0.8; }
-  50% { transform: translateX(0) scaleY(1.2); }
-  75% { transform: translateX(4%) scaleY(0.85); opacity: 0.6; }
-  100% { transform: translateX(100%) scaleY(1); opacity: 0; }
+  0% { opacity: 0; transform: scaleX(0.72); }
+  28% { opacity: 0.72; transform: scaleX(1); }
+  70% { opacity: 0.4; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1.04); }
 }
 
 @keyframes breach-label {
-  0% { opacity: 0; transform: translateY(6px); filter: blur(2px); }
-  12% { opacity: 1; transform: none; filter: none; }
-  82% { opacity: 1; transform: none; filter: none; }
-  100% { opacity: 0; transform: translateY(-4px); }
+  0% { opacity: 0; transform: translateY(8px) scale(0.985); filter: blur(4px); }
+  16% { opacity: 1; transform: none; filter: none; }
+  76% { opacity: 1; transform: none; filter: none; }
+  100% { opacity: 0; transform: translateY(-6px) scale(1.01); filter: blur(2px); }
 }
 
 /* Texto descifrado */
 [data-scrambling="true"] {
   color: var(--primary);
   text-shadow: 0 0 8px color-mix(in oklab, var(--neon) 30%, transparent);
+  transition:
+    color 0.35s ease,
+    text-shadow 0.35s ease;
 }
 
 /* Realces sobre la interfaz existente */
@@ -1888,7 +2186,7 @@ code {
   content: "_";
   margin-left: 0.2ch;
   color: var(--neon);
-  animation: cursor-blink 0.9s steps(1) infinite;
+  animation: cursor-blink 1.6s ease-in-out infinite;
 }
 
 [data-slot="button"]:active:not(:disabled) {
@@ -1961,7 +2259,7 @@ code {
   );
   background-size: 220% 100%;
   filter: drop-shadow(0 0 3px color-mix(in oklab, var(--neon) 50%, transparent));
-  animation: manifesto-beam 4s linear infinite;
+  animation: manifesto-beam 6.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .brand-spotlight-meta {
@@ -1989,7 +2287,7 @@ code {
   border-radius: 999px;
   background: var(--destructive);
   box-shadow: 0 0 5px var(--destructive);
-  animation: manifesto-pulse 1.4s steps(1) infinite;
+  animation: manifesto-pulse 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 .brand-spotlight-logo {
@@ -2053,7 +2351,7 @@ code {
   vertical-align: -0.14em;
   background: var(--primary);
   box-shadow: 0 0 5px color-mix(in oklab, var(--neon) 60%, transparent);
-  animation: manifesto-blink 1s steps(1) infinite;
+  animation: manifesto-blink 1.8s ease-in-out infinite;
 }
 
 .brand-spotlight-actions {
@@ -2109,5 +2407,283 @@ code {
   .brand-spotlight-logo,
   .music-toggle[data-playing="true"]::after {
     animation: none;
+  }
+}
+
+/* ---------- Reproductor de música de fondo ---------- */
+
+.music-options-toggle[aria-expanded="true"] {
+  color: var(--primary);
+  border-color: color-mix(in oklab, var(--neon) 42%, transparent);
+}
+
+.music-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5rem;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 32%, transparent);
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--neon) 14%, transparent),
+    0 24px 50px -24px oklch(0 0 0 / 0.85);
+  transform-origin: bottom right;
+  animation: music-panel-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (max-width: 639px) {
+  .music-panel {
+    right: 1rem;
+    left: 1rem;
+    bottom: 5.5rem;
+    width: auto;
+    max-height: min(70vh, 32rem);
+    overflow-y: auto;
+  }
+}
+
+.music-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.music-panel-title {
+  margin: 0;
+  font-family: var(--font-hacker);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.music-panel-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.music-icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background) 65%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.music-icon-btn:hover {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+.music-panel .music-icon-btn:focus-visible,
+.music-panel .music-btn:focus-visible,
+.music-panel .music-link-btn:focus-visible,
+.music-panel .music-select:focus-visible,
+.music-panel .music-range:focus-visible,
+.music-panel .music-btn-upload:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.music-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.music-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.music-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.music-select {
+  width: 100%;
+  height: 2.35rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: color-mix(in oklab, var(--background) 78%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.music-select:hover {
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+}
+
+.music-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.music-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.35rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklab, var(--background) 62%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.music-btn:hover {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+.music-btn:active {
+  transform: scale(0.98);
+}
+
+.music-btn-primary {
+  flex: 1;
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+.music-btn-primary[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 16px -8px var(--neon);
+}
+
+.music-btn-upload {
+  cursor: pointer;
+}
+
+.music-btn-upload:hover {
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
+.music-btn-ghost {
+  width: 100%;
+  border-color: color-mix(in oklab, var(--warning) 42%, transparent);
+  background: color-mix(in oklab, var(--warning) 8%, transparent);
+}
+
+.music-btn-ghost:hover {
+  border-color: color-mix(in oklab, var(--warning) 68%, transparent);
+  background: color-mix(in oklab, var(--warning) 15%, transparent);
+}
+
+.music-range {
+  width: 100%;
+  height: 1.1rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.music-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed color-mix(in oklab, var(--neon) 18%, transparent);
+}
+
+.music-hint {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  word-break: break-word;
+}
+
+.music-link-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.music-link-btn:hover {
+  text-decoration: underline;
+}
+
+.music-notice {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--warning) 42%, transparent);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklab, var(--warning) 10%, transparent);
+  color: var(--foreground);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+@keyframes music-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-panel {
+    animation: none;
+  }
+
+  .music-btn,
+  .music-icon-btn,
+  .music-select {
+    transition: none;
   }
 }

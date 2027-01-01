@@ -11,16 +11,16 @@ const BOOT_STEPS = [
   { tag: "OK", text: "montando consola de licencias v3.0" },
 ]
 
-const LINE_MS = 85
-const BOOT_MS = BOOT_STEPS.length * LINE_MS + 200
-const GRANT_MS = 520
-const LEAVE_MS = 280
+const LINE_MS = 115
+const BOOT_MS = BOOT_STEPS.length * LINE_MS + 260
+const GRANT_MS = 780
+const LEAVE_MS = 420
 
 type Phase = "boot" | "granted" | "leaving"
 
 /**
  * Secuencia de arranque de terminal que cubre la pantalla una vez por sesión
- * (~1,6 s). Se omite con cualquier tecla o clic y no se muestra con "reducir movimiento".
+ * (~1,9 s). Se omite con cualquier tecla o clic y no se muestra con "reducir movimiento".
  */
 export function BootSequence() {
   const [visible, setVisible] = useState(false)

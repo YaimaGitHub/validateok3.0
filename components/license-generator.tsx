@@ -1,15 +1,10 @@
-import { CheckCircle2, Crown, Database, Key, Lock, LogOut } from "lucide-react"
+import { LogOut } from "lucide-react"
 import { logoutAction } from "@/lib/access-actions"
 import { BrandMark } from "@/components/brand-mark"
 import { HudTicker } from "@/components/hacker/hud-ticker"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { GenerateLicenseForm } from "@/components/license/generate-license-form"
-import { GenerateVipLicenseForm } from "@/components/license/generate-vip-license-form"
 import { LicenseFormatCard } from "@/components/license/license-format-card"
-import { MasterPasswordHashForm } from "@/components/license/master-password-form"
-import { ValidateExistingLicenseForm } from "@/components/license/validate-existing-license-form"
-import { ValidateLicenseForm } from "@/components/license/validate-license-form"
+import { LicenseSectionTabs } from "@/components/license/license-section-tabs"
 
 export default function LicenseGenerator() {
   return (
@@ -44,70 +39,7 @@ export default function LicenseGenerator() {
       </header>
 
       <main className="animate-fade-up mx-auto max-w-5xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-        <Tabs defaultValue="generate" className="w-full">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1 sm:grid-cols-3 lg:grid-cols-5">
-            <TabsTrigger
-              value="generate"
-              className="license-tab flex h-auto min-h-12 flex-col items-center justify-center gap-1 px-2 py-2 text-[0.68rem] leading-tight whitespace-normal sm:text-xs"
-              aria-label="Generar licencia existente"
-            >
-              <Key className="h-4 w-4" aria-hidden="true" />
-              <span>Generar licencia existente</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="vip"
-              className="license-tab license-tab-vip flex h-auto min-h-12 flex-col items-center justify-center gap-1 px-2 py-2 text-[0.68rem] leading-tight whitespace-normal sm:text-xs"
-              aria-label="Generar licencia VIP"
-            >
-              <Crown className="h-4 w-4" aria-hidden="true" />
-              <span>Generar licencia VIP</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="validate"
-              className="license-tab flex h-auto min-h-12 flex-col items-center justify-center gap-1 px-2 py-2 text-[0.68rem] leading-tight whitespace-normal sm:text-xs"
-              aria-label="Validar licencia"
-            >
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              <span>Validar licencia</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="existing"
-              className="license-tab flex h-auto min-h-12 flex-col items-center justify-center gap-1 px-2 py-2 text-[0.68rem] leading-tight whitespace-normal sm:text-xs"
-              aria-label="Validar licencia existente"
-            >
-              <Database className="h-4 w-4" aria-hidden="true" />
-              <span>Validar existente</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="master"
-              className="license-tab col-span-2 flex h-auto min-h-12 flex-col items-center justify-center gap-1 px-2 py-2 text-[0.68rem] leading-tight whitespace-normal sm:col-span-1 sm:text-xs"
-              aria-label="MASTER_PASSWORD_HASH"
-            >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>MASTER_PASSWORD_HASH</span>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="generate" className="tab-enter mt-6">
-            <GenerateLicenseForm />
-          </TabsContent>
-
-          <TabsContent value="vip" className="tab-enter mt-6">
-            <GenerateVipLicenseForm />
-          </TabsContent>
-
-          <TabsContent value="validate" className="tab-enter mt-6">
-            <ValidateLicenseForm />
-          </TabsContent>
-
-          <TabsContent value="existing" className="tab-enter mt-6">
-            <ValidateExistingLicenseForm />
-          </TabsContent>
-
-          <TabsContent value="master" className="tab-enter mt-6">
-            <MasterPasswordHashForm />
-          </TabsContent>
-        </Tabs>
+        <LicenseSectionTabs />
 
         <LicenseFormatCard />
       </main>
