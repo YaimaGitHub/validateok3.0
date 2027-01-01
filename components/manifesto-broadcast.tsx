@@ -113,7 +113,7 @@ export function ManifestoBroadcast() {
   return (
     <div
       data-phase={dataPhase}
-      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-48 xl:pr-4"
+      className="manifesto-broadcast pointer-events-none fixed inset-x-0 bottom-32 z-50 flex justify-center px-4 sm:bottom-6 sm:pr-64 xl:pr-4"
     >
       <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {visible ? MESSAGE : ""}

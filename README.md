@@ -75,6 +75,16 @@ Comprobación opcional de TypeScript:
 pnpm typecheck
 ```
 
+## Música de fondo y audio offline
+
+El botón de música (esquina inferior derecha) reproduce dos temas originales de estilo cyber/synthwave oscuro sintetizados en vivo con Web Audio (`lib/hacker-audio.ts`: bajo con subgraves, arpegio con delay, percusión electrónica, pad con reverb y bombeo sidechain). El botón de descarga de la esquina inferior derecha (icono de flecha hacia abajo, junto al de música) descarga directamente la pista activa en formato MP3. El botón de controles que está encima del de música abre el reproductor, donde se puede:
+
+- elegir una pista incluida, ejecutarla o pausarla y ajustar el volumen;
+- cargar un archivo de audio local del dispositivo (se reproduce sin Internet y el navegador lo recuerda en IndexedDB cuando está disponible);
+- pulsar «Guardar audio en mi dispositivo» para descargar la pista activa (o el archivo local cargado).
+
+Las copias offline de las pistas incluidas están en `public/audio/` (`protocolo-oscuro.mp3` y `pulso-neon.mp3`), de modo que la app y las descargas funcionan sin conexión en PC, laptop, tablet y móvil. Son composiciones propias, sin música con derechos de autor. El nombre del archivo descargado es `uplink-protocolo-oscuro.mp3` o `uplink-pulso-neon.mp3` (el del archivo local si se cargó uno); el navegador lo guarda en su carpeta de descargas habitual. Si se cambia la composición en `lib/hacker-audio.ts`, las copias MP3 pueden regenerarse con `pnpm audio:generate` o `node scripts/generate-audio.mjs` (requiere `ffmpeg` con `libmp3lame`).
+
 ## Alcance sin conexión
 
 La aplicación ya no descarga fuentes de Google ni envía telemetría de Vercel; utiliza fuentes monoespaciadas disponibles en el sistema. Después de preparar dependencias y configurar los secretos locales, el frontend y las rutas de licencia se ejecutan localmente sin servicios remotos de aplicación. La descarga inicial del repositorio, Node.js/pnpm, paquetes faltantes y cualquier servicio externo que se integre en el futuro sí requieren conexión. La funcionalidad offline no incluye publicar ni sincronizar con GitHub/Vercel.

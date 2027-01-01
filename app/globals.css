@@ -2111,3 +2111,281 @@ code {
     animation: none;
   }
 }
+
+/* ---------- Reproductor de música de fondo ---------- */
+
+.music-options-toggle[aria-expanded="true"] {
+  color: var(--primary);
+  border-color: color-mix(in oklab, var(--neon) 42%, transparent);
+}
+
+.music-panel {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5rem;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 32%, transparent);
+  border-radius: 1rem;
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--neon) 14%, transparent),
+    0 24px 50px -24px oklch(0 0 0 / 0.85);
+  transform-origin: bottom right;
+  animation: music-panel-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (max-width: 639px) {
+  .music-panel {
+    right: 1rem;
+    left: 1rem;
+    bottom: 5.5rem;
+    width: auto;
+    max-height: min(70vh, 32rem);
+    overflow-y: auto;
+  }
+}
+
+.music-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.music-panel-title {
+  margin: 0;
+  font-family: var(--font-hacker);
+  font-size: 0.95rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.music-panel-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.music-icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background) 65%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+.music-icon-btn:hover {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+.music-panel .music-icon-btn:focus-visible,
+.music-panel .music-btn:focus-visible,
+.music-panel .music-link-btn:focus-visible,
+.music-panel .music-select:focus-visible,
+.music-panel .music-range:focus-visible,
+.music-panel .music-btn-upload:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.music-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.music-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.music-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.music-select {
+  width: 100%;
+  height: 2.35rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: color-mix(in oklab, var(--background) 78%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.music-select:hover {
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+}
+
+.music-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.music-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 2.35rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklab, var(--background) 62%, transparent);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.music-btn:hover {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+.music-btn:active {
+  transform: scale(0.98);
+}
+
+.music-btn-primary {
+  flex: 1;
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+.music-btn-primary[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 16px -8px var(--neon);
+}
+
+.music-btn-upload {
+  cursor: pointer;
+}
+
+.music-btn-upload:hover {
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
+.music-btn-ghost {
+  width: 100%;
+  border-color: color-mix(in oklab, var(--warning) 42%, transparent);
+  background: color-mix(in oklab, var(--warning) 8%, transparent);
+}
+
+.music-btn-ghost:hover {
+  border-color: color-mix(in oklab, var(--warning) 68%, transparent);
+  background: color-mix(in oklab, var(--warning) 15%, transparent);
+}
+
+.music-range {
+  width: 100%;
+  height: 1.1rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.music-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed color-mix(in oklab, var(--neon) 18%, transparent);
+}
+
+.music-hint {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  word-break: break-word;
+}
+
+.music-link-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--destructive);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.music-link-btn:hover {
+  text-decoration: underline;
+}
+
+.music-notice {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--warning) 42%, transparent);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in oklab, var(--warning) 10%, transparent);
+  color: var(--foreground);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+@keyframes music-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-panel {
+    animation: none;
+  }
+
+  .music-btn,
+  .music-icon-btn,
+  .music-select {
+    transition: none;
+  }
+}
