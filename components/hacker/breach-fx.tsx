@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { BREACH_EVENT, type BreachDetail, type BreachTone } from "@/lib/hacker-fx"
 
-const BURST_MS = 1100
+const BURST_MS = 1400
 
 interface Burst {
   id: number

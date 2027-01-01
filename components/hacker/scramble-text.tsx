@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 const GLYPHS = "ABCDEF0123456789#$%&@<>/\\_=+*[]{}^~"
-const FRAME_MS = 44
+const FRAME_MS = 64
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
@@ -29,10 +29,11 @@ function mix(text: string, noise: string, revealed: number) {
 }
 
 /**
- * Revela un texto como si se descifrara: los glifos aleatorios se resuelven de izquierda a derecha.
- * El texto real queda siempre disponible para lectores de pantalla y sin animación con "reducir movimiento".
+ * Revela un texto como si se descifrara: los glifos aleatorios se resuelven de izquierda a derecha
+ * con una curva de salida suave. El texto real queda siempre disponible para lectores de pantalla
+ * y sin animación con "reducir movimiento".
  */
-export function ScrambleText({ text, className, durationMs = 560 }: ScrambleTextProps) {
+export function ScrambleText({ text, className, durationMs = 720 }: ScrambleTextProps) {
   const [display, setDisplay] = useState(text)
   const [scrambling, setScrambling] = useState(false)
   const frameRef = useRef(0)
@@ -58,7 +59,8 @@ export function ScrambleText({ text, className, durationMs = 560 }: ScrambleText
       }
       if (now - lastFrame >= FRAME_MS) {
         lastFrame = now
-        setDisplay(mix(text, noiseFor(text), Math.floor(progress * text.length)))
+        const eased = 1 - Math.pow(1 - progress, 3)
+        setDisplay(mix(text, noiseFor(text), Math.floor(eased * text.length)))
       }
       frameRef.current = requestAnimationFrame(run)
     }
